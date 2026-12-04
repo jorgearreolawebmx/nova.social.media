@@ -533,3 +533,8 @@ body.en-cotizador .wa-flotante{display:none}
   .rv{opacity:1;transform:none}
   .ticker-pista{animation:none}
 }
+
+.pie-der{display:inline-flex;align-items:center;gap:10px}
+.pie-admin{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--gris2);opacity:.55;transition:opacity .2s,color .2s,transform .4s}
+.pie-admin:hover,.pie-admin:focus-visible{opacity:1;color:var(--lima);transform:rotate(60deg)}
+@media (pointer:coarse){.pie-admin{width:44px;height:44px}}

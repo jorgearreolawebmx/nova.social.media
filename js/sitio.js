@@ -141,7 +141,7 @@
           ${c.telefono ? `<p class="mono" style="margin-top:22px;color:var(--gris2)">Tel. <a href="tel:${esc(N.telefonoWa(c.whatsapp || c.telefono))}">${esc(c.telefono)}</a></p>` : ''}
           ${c.ubicacion ? `<p class="mono" style="margin-top:8px;color:var(--gris2)">${esc(c.ubicacion)}</p>` : ''}</div>
       </div>
-      <div class="pie-legal"><span>© ${new Date().getFullYear()} ${esc(f.legal || 'NOVA Social Media')}</span><a href="#/" data-arriba>Volver arriba ↑</a></div></div>`;
+      <div class="pie-legal"><span class="pie-der"><a class="pie-admin" href="admin.html" aria-label="Panel administrativo" title="Panel administrativo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a><span>© ${new Date().getFullYear()} ${esc(f.legal || 'NOVA Social Media')}</span></span><a href="#/" data-arriba>Volver arriba ↑</a></div></div>`;
   }
   // menú móvil
   const menuBtn = $('#menuBtn'), menu = $('#menuMovil');
