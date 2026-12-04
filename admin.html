@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>Panel · NOVA Social Media</title>
+  <link rel="icon" type="image/webp" href="assets/logo-nova.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/sitio.css?v=1">
+  <link rel="stylesheet" href="css/admin.css?v=1">
+</head>
+<body class="adm">
+  <!-- Acceso -->
+  <section class="acceso" id="acceso" hidden>
+    <div class="acceso-caja">
+      <img src="assets/logo-nova.webp" alt="NOVA Social Media" class="acceso-logo">
+      <h1>Panel administrativo</h1>
+      <form id="formLogin" autocomplete="on">
+        <div class="campo"><label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-lima" type="submit"><span>Entrar</span> <span class="flecha">→</span></button>
+        <p class="acceso-msg" id="msgLogin" role="alert"></p>
+        <button class="limpiar" type="button" id="irActivar">¿Primera vez o restableciste el acceso? Activar con código</button>
+      </form>
+      <form id="formActivar" hidden autocomplete="off">
+        <p class="acceso-ayuda">Escribe el código de activación que aparece en Apps Script al ejecutar <b>configurar</b> o <b>restablecerAcceso</b>, y crea tu contraseña.</p>
+        <div class="campo"><label for="codigo">Código de activación</label><input id="codigo" placeholder="NOVA-XXXX-XXXX" required autocapitalize="characters"></div>
+        <div class="campo"><label for="pw1">Nueva contraseña <small>(mínimo 8 caracteres)</small></label><input id="pw1" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="campo"><label for="pw2">Repite la contraseña</label><input id="pw2" type="password" autocomplete="new-password" minlength="8" required></div>
+        <button class="btn btn-lima" type="submit"><span>Activar y entrar</span></button>
+        <p class="acceso-msg" id="msgActivar" role="alert"></p>
+        <button class="limpiar" type="button" id="irLogin">← Ya tengo contraseña</button>
+      </form>
+      <a class="acceso-volver" href="./">← Ir a la página</a>
+    </div>
+  </section>
+
+  <!-- Panel -->
+  <div class="app" id="app" hidden>
+    <aside class="lateral" id="lateral">
+      <a class="lat-marca" href="#dashboard"><img src="assets/logo-nova.webp" alt="NOVA Social Media"><span>Panel</span></a>
+      <nav class="lat-nav" id="latNav" aria-label="Secciones del panel"></nav>
+      <div class="lat-pie">
+        <a class="lat-link" href="./" target="_blank" rel="noopener">↗ Ver página</a>
+        <button class="lat-link" type="button" id="btnSalir">⏻ Cerrar sesión</button>
+      </div>
+    </aside>
+    <div class="lat-fondo" id="latFondo"></div>
+    <div class="principal">
+      <header class="barra">
+        <button class="barra-menu" type="button" id="btnLateral" aria-label="Abrir menú del panel"><span></span><span></span><span></span></button>
+        <div class="barra-tit"><span class="mono" id="barraSec"></span><h1 id="barraTitulo">Panel</h1></div>
+        <span class="guardado" id="guardado" aria-live="polite"></span>
+      </header>
+      <main class="contenido" id="contenido" tabindex="-1"></main>
+    </div>
+  </div>
+  <div class="cargando-panel" id="cargandoPanel"><span class="spin"></span></div>
+
+  <script src="js/config.js?v=1"></script>
+  <script src="apps-script/Defaults.js?v=1"></script>
+  <script src="js/nucleo.js?v=1"></script>
+  <script src="js/pdf.js?v=1"></script>
+  <script src="js/admin-utiles.js?v=1"></script>
+  <script src="js/admin.js?v=1"></script>
+</body>
+</html>

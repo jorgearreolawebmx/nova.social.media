@@ -1,38 +1,21 @@
-NOVA SOCIAL MEDIA — SITIO WEB
+NOVA SOCIAL MEDIA — PÁGINA WEB Y PANEL ADMINISTRATIVO
 
-CONTENIDO
-- index.html: página principal.
-- styles.css: estilos y adaptación móvil.
-- script.js: cotizador, selección de paquetes y WhatsApp.
-- assets/portada-nova.webp: portada proporcionada.
-- assets/logo-nova.webp: logotipo proporcionado, recortado a su área visible.
+Página pública:  https://jorgearreolawebmx.github.io/nova.social.media/
+Panel privado:   https://jorgearreolawebmx.github.io/nova.social.media/admin.html
 
-CÓMO PROBAR
-1. Descomprime la carpeta.
-2. Abre index.html en un navegador.
+ESTRUCTURA
+- index.html ............ página pública (Inicio, Servicios, Paquetes, Personalizar paquete, Portafolio, Nosotros, Contacto)
+- admin.html ............ panel administrativo (requiere contraseña validada en el servidor)
+- css/sitio.css ......... estilos de la página
+- css/admin.css ......... estilos del panel
+- js/config.js .......... URL del servidor (Apps Script). No contiene contraseñas.
+- js/nucleo.js .......... utilidades compartidas (API, precios, WhatsApp, medios)
+- js/sitio.js ........... página pública y cotizador
+- js/pdf.js ............. PDF de la cotización
+- js/admin.js, js/admin-utiles.js ... panel, subidas a Drive, encuadre y arrastrar para ordenar
+- apps-script/ .......... servidor (Code.js, Defaults.js, appsscript.json)
+- dev/ .................. simulador local y pruebas automáticas
+- docs/INSTALACION.md ... activación del servidor y guía de uso del panel
+- assets/ ............... logotipo y portada originales
 
-CÓMO PUBLICAR
-El sitio es estático y puede publicarse en GitHub Pages, Netlify o cualquier hosting que permita alojar HTML, CSS, JavaScript e imágenes. Sube todos los archivos conservando la estructura de carpetas.
-
-CONFIGURAR WHATSAPP
-Abre script.js y localiza al inicio:
-
-const NOVA_CONFIG = {
-  whatsappNumber: '',
-  currency: 'MXN'
-};
-
-Escribe el número oficial en formato internacional, solo números y sin +, espacios ni guiones. Ejemplo ilustrativo para México: 5212281234567.
-Si se deja vacío, los botones abrirán WhatsApp con el mensaje preparado y permitirán elegir el contacto.
-
-EDITAR PRECIOS
-En script.js:
-- El objeto `plans` contiene los paquetes y sus precios.
-- El arreglo `services` contiene los servicios individuales y sus precios.
-En index.html también deben actualizarse los precios visibles en las tarjetas y tablas para que coincidan con script.js.
-
-NOTAS COMERCIALES
-- Los paquetes de diseño usan material proporcionado por el cliente.
-- Fotografía y grabación presenciales son adicionales.
-- Los traslados fuera de Xalapa y requerimientos especiales se cotizan aparte.
-- Los precios son una propuesta comercial inicial y pueden editarse.
+Respaldo del sitio anterior: etiqueta git «respaldo-original-2026-12-04».
