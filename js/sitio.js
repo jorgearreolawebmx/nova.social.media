@@ -682,24 +682,28 @@
       const m = lista[i];
       $('.cuenta', v).textContent = String(i + 1).padStart(2, '0') + ' / ' + String(lista.length).padStart(2, '0');
       let html;
+      const medio = $('.visor-medio', v);
+      medio.classList.remove('listo');
       if (m.tipo === 'video') {
-        // Reproductor nativo con el archivo original: arranca solo y a la máxima calidad.
         const r = m.ancho && m.alto ? m.ancho / m.alto : 9 / 16;
-        html = `<video class="visor-video" src="${esc(N.urlVideoDirecto(m.fileId))}" poster="${esc(N.urlPosterVideo(m, 1600))}" style="aspect-ratio:${r};width:min(100%,calc((100vh - 170px)*${r}))" controls autoplay playsinline preload="auto"></video><span class="visor-carga" aria-hidden="true"></span>`;
-      } else html = `<img src="${esc(N.urlArchivo(m.fileId, 2400))}" alt="${esc(m.titulo || '')}" referrerpolicy="no-referrer">`;
-      $('.visor-medio', v).innerHTML = html;
-      const vid = $('video', v);
-      if (vid) {
-        const medio = $('.visor-medio', v), act = m;
-        const respaldo = () => { // archivo muy pesado o formato que el navegador no reproduce: reproductor de Drive
-          if (lista[i] !== act || !vid.isConnected) return;
-          medio.innerHTML = `<iframe class="${act.ancho > act.alto ? 'horizontal' : ''}" src="${esc(N.urlVideo(act.fileId))}" allow="autoplay; fullscreen" allowfullscreen title="${esc(act.titulo || 'Video')}"></iframe>`;
-        };
-        vid.addEventListener('error', respaldo);
-        ['playing', 'canplay'].forEach((ev) => vid.addEventListener(ev, () => medio.classList.add('listo')));
-        medio.classList.remove('listo');
-        const p = vid.play(); if (p && p.catch) p.catch(() => { vid.muted = true; vid.play().catch(() => {}); });
-      }
+        // Caja grande con la proporción real del video (Drive elige mejor calidad cuanto más grande es el reproductor).
+        const tam = `aspect-ratio:${r};width:min(100%,calc((100vh - 170px)*${r}))`;
+        const drive = (act) => `<iframe class="visor-drive" src="${esc(N.urlVideo(act.fileId))}" style="${tam}" allow="autoplay; fullscreen" allowfullscreen title="${esc(act.titulo || 'Video')}"></iframe><span class="visor-carga" aria-hidden="true"></span>`;
+        if (N.videoNativo) {
+          // Servidor propio de medios: reproductor nativo con el archivo original (arranca solo y a máxima calidad).
+          html = `<video class="visor-video" src="${esc(N.urlVideoDirecto(m.fileId))}" poster="${esc(N.urlPosterVideo(m, 1600))}" style="${tam}" controls autoplay playsinline preload="auto"></video><span class="visor-carga" aria-hidden="true"></span>`;
+        } else html = drive(m); // Drive no entrega el archivo a otros sitios: se usa su reproductor
+        medio.innerHTML = html;
+        const listo = () => medio.classList.add('listo');
+        const fr = $('iframe', medio); if (fr) fr.addEventListener('load', listo);
+        const vid = $('video', medio);
+        if (vid) {
+          const act = m;
+          vid.addEventListener('error', () => { if (lista[i] === act && vid.isConnected) { medio.innerHTML = drive(act); $('iframe', medio).addEventListener('load', listo); } });
+          ['playing', 'canplay'].forEach((ev) => vid.addEventListener(ev, listo));
+          const p = vid.play(); if (p && p.catch) p.catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        }
+      } else medio.innerHTML = `<img src="${esc(N.urlArchivo(m.fileId, 2400))}" alt="${esc(m.titulo || '')}" referrerpolicy="no-referrer">`;
       $('.visor-pie', v).innerHTML = (m.titulo ? `<h4>${esc(m.titulo)}</h4>` : '') + (m.descripcion ? `<p>${esc(m.descripcion)}</p>` : '');
       // precarga de la siguiente fotografía
       const sig = lista[(i + 1) % lista.length]; if (sig && sig.tipo !== 'video') { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = N.urlArchivo(sig.fileId, 2400); }
