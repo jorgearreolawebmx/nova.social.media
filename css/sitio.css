@@ -685,3 +685,9 @@ ul.det{margin:8px 0 0;padding-left:18px;color:var(--gris);font-size:13px;line-he
   .iconos.grande .ic .ico{width:52px;height:52px}
 }
 @media (pointer:coarse){.opc-det{min-height:44px}.ic .ico{width:52px;height:52px}}
+
+/* visor: video nativo a máxima calidad */
+.visor-medio{position:relative;display:grid;place-items:center;max-width:100%}
+.visor-esc video.visor-video{height:auto;max-height:calc(100vh - 170px);background:#000}
+.visor-carga{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border:3px solid rgba(255,255,255,.25);border-top-color:var(--lima);border-radius:50%;animation:gira .8s linear infinite;pointer-events:none}
+.visor-medio.listo .visor-carga{display:none}

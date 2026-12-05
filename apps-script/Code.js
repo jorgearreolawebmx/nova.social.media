@@ -720,15 +720,7 @@ function registrarMedio_(p) {
   if (!tipo) throw publicoErr_('El archivo no es una fotografía ni un video.');
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var posterId = '';
-  if (tipo === 'video' && p.poster && String(p.poster).length < 700000) {
-    try {
-      var b = Utilities.newBlob(Utilities.base64Decode(String(p.poster).replace(/^data:image\/\w+;base64,/, '')), 'image/jpeg', file.getName() + '.jpg');
-      var pf = subcarpeta_(carpeta_('RECURSOS'), '_miniaturas').createFile(b);
-      pf.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      posterId = pf.getId();
-    } catch (e) { console.error('poster ' + (e && e.message)); }
-  }
+  var posterId = tipo === 'video' ? crearPoster_(p.poster, file.getName()) : '';
   var lock = bloquear_();
   try {
     var port = leerDoc_('portafolio');
@@ -754,6 +746,17 @@ function registrarMedio_(p) {
   } finally { lock.releaseLock(); }
 }
 
+/** Guarda la portada (JPEG en base64) de un video en RECURSOS/_miniaturas y devuelve su id ('' si no hay o falla). */
+function crearPoster_(dataUrl, nombre) {
+  if (!dataUrl || String(dataUrl).length >= 900000) return '';
+  try {
+    var b = Utilities.newBlob(Utilities.base64Decode(String(dataUrl).replace(/^data:image\/\w+;base64,/, '')), 'image/jpeg', nombre + '.jpg');
+    var pf = subcarpeta_(carpeta_('RECURSOS'), '_miniaturas').createFile(b);
+    pf.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return pf.getId();
+  } catch (e) { console.error('poster ' + (e && e.message)); return ''; }
+}
+
 function actualizarMedio_(p) {
   var lock = bloquear_();
   try {
@@ -763,6 +766,12 @@ function actualizarMedio_(p) {
     if (c.visible != null) m.visible = !!c.visible;
     if (c.enPortafolio != null) m.enPortafolio = !!c.enPortafolio;
     if (c.encuadre != null) m.encuadre = encuadre_(c.encuadre);
+    if (m.tipo === 'video' && (c.poster || c.portadaDrive)) {
+      var nuevo = c.poster ? crearPoster_(c.poster, m.nombre) : '';
+      if (c.poster && !nuevo) throw publicoErr_('No se pudo guardar la portada. Intenta de nuevo.');
+      if (m.posterId) { try { DriveApp.getFileById(m.posterId).setTrashed(true); } catch (e) { /* ya no existía */ } }
+      m.posterId = nuevo; // vacío = usar la miniatura que genera Drive
+    }
     if (c.categoria != null && port.categorias.some(function (x) { return x.id === c.categoria; }) && c.categoria !== m.categoria) {
       m.categoria = c.categoria;
       try { DriveApp.getFileById(m.fileId).moveTo(carpetaCategoria_(c.categoria, port)); } catch (e) { console.error('mover ' + (e && e.message)); }

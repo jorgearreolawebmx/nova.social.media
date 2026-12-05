@@ -213,7 +213,15 @@ http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/__drive/')) {
       const id = url.pathname.split('/')[2], n = E.drive[id];
       if (!n || n.trashed || n.sharing !== 'ANYONE_WITH_LINK') { res.writeHead(404); return res.end('no público'); }
-      res.writeHead(200, { 'Content-Type': n.mime, 'Cache-Control': 'max-age=60' });
+      // Como Drive: admite rangos (para adelantar videos) y CORS abierto.
+      const total = fs.statSync(blobPath(id)).size, base = { 'Content-Type': n.mime, 'Cache-Control': 'max-age=60', 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*' };
+      const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+      if (m) {
+        const ini = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2])), fin = m[1] && m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+        res.writeHead(206, { ...base, 'Content-Range': `bytes ${ini}-${fin}/${total}`, 'Content-Length': fin - ini + 1 });
+        return fs.createReadStream(blobPath(id), { start: ini, end: fin }).pipe(res);
+      }
+      res.writeHead(200, { ...base, 'Content-Length': total });
       return fs.createReadStream(blobPath(id)).pipe(res);
     }
     if (url.pathname === '/js/config.js') {

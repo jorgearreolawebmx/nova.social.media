@@ -606,16 +606,52 @@
         <div class="campo"><label for="mC">Categoría</label><select id="mC">${A.port.categorias.map((c) => `<option value="${esc(c.id)}" ${c.id === m.categoria ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
         <div class="campo"><span class="label-falso">Visibilidad</span>${interruptor('id="mV"', m.visible !== false, 'Visible en la página')}${interruptor('id="mP"', m.enPortafolio !== false, 'Mostrar en «Trabajos» del portafolio')}</div>
         ${src ? '<div class="ancho"><button class="btn btn-linea" type="button" data-enc>Encuadre, recorte y formato…</button></div>' : ''}
+        ${m.tipo === 'video' ? `<div class="ancho portada-video"><span class="label-falso">Portada del video <small>(la imagen que se ve antes de reproducir)</small></span>
+          <div class="pv-fila"><video data-pv crossorigin="anonymous" src="${esc(N.urlVideoDirecto(m.fileId))}" muted playsinline preload="auto"></video>
+          <div class="pv-ctrl"><label for="pvT">Mueve la barra hasta el momento que quieras</label><input id="pvT" type="range" min="0" max="1000" value="400" data-pv-t>
+            <div class="pv-btns"><button class="btn btn-chico" type="button" data-pv-usar>Usar este fotograma</button><button class="btn btn-linea btn-chico" type="button" data-pv-auto>Elegir automáticamente</button><button class="btn btn-linea btn-chico" type="button" data-pv-drive>Usar miniatura de Drive</button></div>
+            <p class="ayuda" data-pv-estado>Cargando el video…</p></div></div></div>` : ''}
         <p class="ancho ayuda">Archivo en Drive: <a class="enlace" href="https://drive.google.com/file/d/${esc(m.fileId)}/view" target="_blank" rel="noopener">${esc(m.nombre)} ↗</a> · ${N.tamano(m.tamano || 0)}${m.ancho ? ' · ' + m.ancho + '×' + m.alto + ' px' : ''}</p>
         <div class="acciones ancho" style="display:flex;gap:10px"><button class="btn btn-lima" type="submit">Guardar cambios</button></div></form></div>`, { clase: 'modal-ancho' });
+    let portada = null, srcActual = src; // portada: {poster: dataURL} o {portadaDrive: true}
+    const vp = $('[data-pv]', md.el);
+    if (vp) {
+      const est = $('[data-pv-estado]', md.el), barra = $('[data-pv-t]', md.el);
+      const mostrar = (url, texto) => {
+        srcActual = url; est.textContent = texto;
+        const pv = $('.med-prev', md.el); let im = $('img', pv);
+        if (!url) return;
+        if (!im) { pv.innerHTML = `<img alt="" referrerpolicy="no-referrer" style="${N.estiloEncuadre(e)}">`; im = $('img', pv); }
+        im.src = url;
+        if (!enc0) { enc0 = true; const f = $('.portada-video', md.el); if (f && !$('[data-enc]', md.el)) f.insertAdjacentHTML('beforebegin', '<div class="ancho"><button class="btn btn-linea" type="button" data-enc>Encuadre, recorte y formato…</button></div>'); activarEnc(); }
+      };
+      vp.onloadedmetadata = () => { est.textContent = 'Listo. Elige un momento del video.'; try { vp.currentTime = (vp.duration || 1) * 0.4; } catch (err) { /* nada */ } };
+      vp.onerror = () => { est.textContent = 'No se pudo cargar el video aquí (puede ser muy pesado). Puedes usar la miniatura de Drive.'; $('[data-pv-usar]', md.el).disabled = true; $('[data-pv-auto]', md.el).disabled = true; };
+      barra.oninput = () => { if (vp.duration) vp.currentTime = vp.duration * barra.value / 1000; };
+      $('[data-pv-usar]', md.el).onclick = () => {
+        try { const d = N.capturarFotograma(vp); portada = { poster: d }; mostrar(d, 'Nueva portada lista. Presiona «Guardar cambios».'); }
+        catch (err) { est.textContent = 'No se pudo capturar el fotograma: ' + err.message; }
+      };
+      $('[data-pv-auto]', md.el).onclick = async (ev) => {
+        const b = ev.currentTarget; b.classList.add('cargando');
+        try { const d = await N.portadaAutomatica(vp); if (d) { portada = { poster: d }; mostrar(d, 'Portada elegida automáticamente (sin fotogramas negros). Presiona «Guardar cambios».'); } }
+        catch (err) { est.textContent = 'No se pudo elegir: ' + err.message; }
+        b.classList.remove('cargando');
+      };
+      $('[data-pv-drive]', md.el).onclick = () => { portada = { portadaDrive: true }; mostrar(N.urlMiniaturaVideo(m.fileId, 1600), 'Se usará la miniatura de Drive. Presiona «Guardar cambios».'); };
+    }
+    let enc0 = !!src;
+    function activarEnc() {
     const enc = $('[data-enc]', md.el);
     if (enc) enc.onclick = async () => {
-      const r = await N.editarEncuadre(src, e, { titulo: 'Encuadre: ' + (m.titulo || m.nombre) }); if (!r) return;
+      const r = await N.editarEncuadre(srcActual, e, { titulo: 'Encuadre: ' + (m.titulo || m.nombre) }); if (!r) return;
       Object.assign(e, r); const pv = $('.med-prev', md.el); pv.style.aspectRatio = N.ratioCss(e.ratio) || '4/3'; $('img', pv).setAttribute('style', N.estiloEncuadre(e));
     };
+    }
+    activarEnc();
     $('form', md.el).onsubmit = (ev) => {
       ev.preventDefault(); md.cerrar();
-      accionPort('actualizarMedio', { id: m.id, cambios: { titulo: $('#mT', md.el).value, descripcion: $('#mD', md.el).value, categoria: $('#mC', md.el).value, visible: $('#mV', md.el).checked, enPortafolio: $('#mP', md.el).checked, encuadre: e } }, 'Cambios guardados').then(re).catch(() => {});
+      accionPort('actualizarMedio', { id: m.id, cambios: { titulo: $('#mT', md.el).value, descripcion: $('#mD', md.el).value, categoria: $('#mC', md.el).value, visible: $('#mV', md.el).checked, enPortafolio: $('#mP', md.el).checked, encuadre: e, ...(portada || {}) } }, portada ? 'Cambios y portada guardados' : 'Cambios guardados').then(re).catch(() => {});
     };
   }
   function zonaSubida(tipo, galeria) {

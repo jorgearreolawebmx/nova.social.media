@@ -177,18 +177,40 @@
       v.muted = true; v.playsInline = true; v.preload = 'auto';
       let hecho = false;
       const terminar = (poster) => { if (hecho) return; hecho = true; listo({ ancho: v.videoWidth, alto: v.videoHeight, duracion: Math.round(v.duration || 0), poster }); };
-      v.onloadedmetadata = () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 3); } catch (e) { terminar(''); } };
-      v.onseeked = () => {
-        try {
-          const w = Math.min(1280, v.videoWidth || 1280), h = Math.round(w * (v.videoHeight || 720) / (v.videoWidth || 1280));
-          const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h);
-          terminar(c.toDataURL('image/jpeg', 0.82));
-        } catch (e) { terminar(''); }
-      };
+      v.onloadedmetadata = () => N.portadaAutomatica(v).then(terminar, () => terminar(''));
       v.onerror = () => terminar('');
-      setTimeout(() => terminar(''), 12000);
+      setTimeout(() => terminar(''), 20000);
       v.src = url;
     });
+  };
+
+  /** JPEG del fotograma actual del video (máx. 1280 px). */
+  N.capturarFotograma = function (v) {
+    const w = Math.min(1280, v.videoWidth || 1280), h = Math.round(w * (v.videoHeight || 720) / (v.videoWidth || 1280));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.85);
+  };
+  /** Brillo promedio (0-255) del fotograma actual. */
+  const brillo = (v) => {
+    const c = document.createElement('canvas'); c.width = 24; c.height = 24;
+    const x = c.getContext('2d'); x.drawImage(v, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data; let t = 0;
+    for (let k = 0; k < d.length; k += 4) t += 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2];
+    return t / (d.length / 4);
+  };
+  const irA = (v, t) => new Promise((ok, mal) => { const f = () => { v.removeEventListener('seeked', f); ok(); }; v.addEventListener('seeked', f); try { v.currentTime = t; } catch (e) { mal(e); } setTimeout(ok, 4000); });
+  /** Portada automática: prueba varios momentos y descarta fotogramas negros o casi negros (fundidos de entrada). */
+  N.portadaAutomatica = async function (v) {
+    const d = v.duration || 2;
+    const tiempos = [Math.min(2, d * 0.15), d * 0.3, d * 0.45, d * 0.6, d * 0.75].filter((t, k, a) => t < d && a.indexOf(t) === k);
+    let mejor = null, mejorB = -1;
+    for (const t of tiempos) {
+      await irA(v, t);
+      let b = 0; try { b = brillo(v); } catch (e) { b = 100; }
+      if (b > mejorB) { mejorB = b; mejor = N.capturarFotograma(v); }
+      if (b >= 40) break;
+    }
+    return mejor || '';
   };
 
   // ================================================================ editor de encuadre

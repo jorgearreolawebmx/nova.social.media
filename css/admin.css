@@ -378,3 +378,11 @@ body.ordenando,body.ordenando *{cursor:grabbing!important;user-select:none}
 .sa-txt em.cobro-m{background:#d8ff42;color:#0a0a0a}
 .sa-txt em.cobro-u{background:#ecece5;color:#3d3e3a}
 @media (pointer:coarse){.check{min-height:44px}}
+
+/* portada de video */
+.pv-fila{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:8px}
+.pv-fila video{width:auto;max-width:100%;height:220px;background:#000;border-radius:6px;object-fit:contain;justify-self:start}
+.pv-ctrl label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.pv-ctrl input[type=range]{width:100%;min-height:36px;accent-color:#0a0a0a}
+.pv-btns{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.pv-btns .btn{width:100%}

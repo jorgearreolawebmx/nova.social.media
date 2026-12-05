@@ -53,6 +53,9 @@ window.NOVA = window.NOVA || {};
   N.urlMiniaturaVideo = (fileId, ancho) => CFG.MEDIA_BASE ? '' : 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w' + (ancho || 900);
   N.urlVideo = (fileId) => CFG.MEDIA_BASE ? CFG.MEDIA_BASE + '/' + fileId : 'https://drive.google.com/file/d/' + fileId + '/preview';
   N.videoNativo = !!CFG.MEDIA_BASE;
+  /** Archivo original del video (máxima calidad) servido directo por Drive, con avance por rangos. */
+  N.urlVideoDirecto = (fileId) => CFG.MEDIA_BASE ? CFG.MEDIA_BASE + '/' + fileId : 'https://drive.usercontent.google.com/download?id=' + encodeURIComponent(fileId) + '&export=download';
+  N.urlPosterVideo = (m, ancho) => m.posterId ? N.urlArchivo(m.posterId, ancho) : N.urlMiniaturaVideo(m.fileId, ancho);
   /** Fuente de una referencia de imagen {src|fileId, x, y, zoom}. */
   N.srcRef = (ref, ancho) => !ref ? '' : ref.fileId ? N.urlArchivo(ref.fileId, ancho) : ref.src || '';
   /** Estilo que respeta el encuadre elegido en el panel: posición + zoom alrededor del punto focal. */
