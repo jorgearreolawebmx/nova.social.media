@@ -293,11 +293,11 @@ function migrarEsquema_() {
 function publico_() {
   migrarEsquema_();
   var cache = CacheService.getScriptCache();
-  var n = Number(cache.get('pub:n') || 0);
+  var n = Number(cache.get('pub3:n') || 0);
   if (n) {
-    var keys = []; for (var i = 0; i < n; i++) keys.push('pub:' + i);
+    var keys = []; for (var i = 0; i < n; i++) keys.push('pub3:' + i);
     var parts = cache.getAll(keys), s = '';
-    for (var j = 0; j < n; j++) { if (parts['pub:' + j] == null) { s = null; break; } s += parts['pub:' + j]; }
+    for (var j = 0; j < n; j++) { if (parts['pub3:' + j] == null) { s = null; break; } s += parts['pub3:' + j]; }
     if (s) return JSON.parse(s);
   }
   var cat = leerDoc_('catalogo'), sitio = leerDoc_('sitio'), port = leerDoc_('portafolio');
@@ -327,16 +327,23 @@ function publico_() {
     }
   };
   var txt = JSON.stringify(out), trozos = {}, k = 0;
-  for (var a = 0; a < txt.length; a += 90000) trozos['pub:' + (k++)] = txt.substr(a, 90000);
-  trozos['pub:n'] = String(k);
+  for (var a = 0; a < txt.length; a += 90000) trozos['pub3:' + (k++)] = txt.substr(a, 90000);
+  trozos['pub3:n'] = String(k);
   try { cache.putAll(trozos, 21600); } catch (e) { /* sin caché: se lee de Drive */ }
   return out;
 }
+/** Normaliza un nombre para compararlo: sin extensión, minúsculas y sin separadores. */
+function nombreLimpio_(t) { return String(t || '').replace(/\.[a-z0-9]{2,5}$/i, '').toLowerCase().replace(/[\s_\-.]+/g, ' ').trim(); }
+/** El título solo se publica si alguien lo escribió: si es el nombre del archivo, no sale en la página. */
+function tituloPublico_(m) {
+  var t = String(m.titulo || '').trim();
+  return t && nombreLimpio_(t) !== nombreLimpio_(m.nombre) ? t : '';
+}
 function medioPublico_(m) {
-  return { id: m.id, fileId: m.fileId, tipo: m.tipo, titulo: m.titulo || '', descripcion: m.descripcion || '', categoria: m.categoria,
+  return { id: m.id, fileId: m.fileId, tipo: m.tipo, titulo: tituloPublico_(m), descripcion: m.descripcion || '', categoria: m.categoria,
     encuadre: m.encuadre || { x: 50, y: 50, zoom: 1, ratio: 'original' }, ancho: m.ancho || 0, alto: m.alto || 0, posterId: m.posterId || '' };
 }
-function invalidarPublico_() { try { CacheService.getScriptCache().remove('pub:n'); } catch (e) { /* nada */ } }
+function invalidarPublico_() { try { CacheService.getScriptCache().remove('pub3:n'); } catch (e) { /* nada */ } }
 
 // ================================================================== cotizaciones
 function guardarCotizacion_(p) {
