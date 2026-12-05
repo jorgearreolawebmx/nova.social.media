@@ -33,14 +33,14 @@ Pasos:
 | Sección | Qué haces ahí |
 |---|---|
 | Dashboard | Cotizaciones recibidas, nuevas, atendidas, aceptadas, rechazadas, total del mes y las más recientes. |
-| Cotizaciones | Buscar por nombre/negocio/folio/teléfono, filtrar por estado y fechas, cambiar estado, abrir detalle (descuento, notas internas, historial), PDF, WhatsApp al cliente, exportar CSV, eliminar (con confirmación). |
-| Servicios y precios | Cambiar precios directamente en la lista (se guardan al salir del campo), activar/ocultar, editar, duplicar, eliminar, crear servicios y categorías, foto por servicio. Arrastra para ordenar. |
-| Paquetes mensuales | Crear, editar, duplicar, activar/desactivar, eliminar; servicios incluidos con cantidades, beneficios, imagen y «destacado». Arrastra para ordenar. |
+| Cotizaciones | Buscar por nombre/negocio/folio/teléfono, filtrar por estado y fechas, cambiar estado, abrir detalle (pago mensual y servicios por proyecto por separado, permanencia aceptada, inversión publicitaria informativa, descuento, notas internas, historial), PDF, WhatsApp al cliente, exportar CSV, eliminar (con confirmación). |
+| Servicios y precios | Cambiar precios directamente en la lista (se guardan al salir del campo), activar/ocultar, editar, duplicar, eliminar, crear servicios y categorías, foto por servicio. En cada servicio: tipo de cobro (mensual o pago único), detalles que ve el cliente, grupo excluyente (ej. gestión 15 o 30) y la regla «solo con paquete o gestión» (red social adicional). Arrastra para ordenar. |
+| Paquetes mensuales | Crear, editar, duplicar, activar/desactivar, eliminar; precio, permanencia mínima en meses (0 = mes a mes), horas de la sesión mensual, «permite red adicional», servicios que el paquete ya incluye (no se cobran dos veces en el cotizador), qué incluye, qué no incluye, condiciones (usa `{horas}`), pilares, imagen y «destacado». Arrastra para ordenar. |
 | Portafolio | Categorías del portafolio (renombrar, ocultar, crear) y orden de las galerías en la página. |
 | Fotografías / Videos | Arrastra archivos desde tu computadora (o clic para elegir varios). Ves la vista previa antes de subir. Luego: editar título, categoría, **encuadre** (mover, zoom, formato 1:1, 4:5, 16:9…), ocultar o eliminar. El original en Drive no se modifica. |
 | Galerías | Crear galería, agregar piezas de la biblioteca o subir directo, marcar portada (★), arrastrar para ordenar, elegir diseño (mosaico, cuadrícula, carrusel, editorial) y publicar/privada. Se guarda solo. |
-| Información de la página | Textos e imágenes de portada, secciones (orden, nombre, mostrar/ocultar), nosotros, valores, preguntas frecuentes, contacto, WhatsApp, Facebook, Instagram, TikTok, pie. Pulsa **Publicar cambios**. |
-| Configuración | Descuentos por modalidad, vigencia y notas de la cotización, enlaces a Drive, cambiar contraseña, cerrar todas las sesiones. |
+| Información de la página | Textos e imágenes de portada (tres botones), textos de servicios adicionales, el desplegable «¿Por qué trabajar durante seis meses?» (etapas y nota), secciones (orden, nombre, mostrar/ocultar), nosotros, valores, preguntas frecuentes, contacto, WhatsApp, Facebook, Instagram, TikTok, pie. Pulsa **Publicar cambios**. |
+| Configuración | **Configuración comercial**: precios de red adicional, diseño individual, adaptación, los tres reels, las tres coberturas, gestión 15/30 y campaña; horas de la sesión y permanencia de NOVA PRO; aviso de publicidad pagada. Son los mismos precios del catálogo (una sola fuente). También: vigencia y notas de la cotización, enlaces a Drive, cambiar contraseña, cerrar todas las sesiones. |
 
 **Ocultar vs. eliminar un archivo:** *Ocultar* lo quita de la página pero lo deja en el panel y en Drive. *Eliminar de Drive* lo manda a la papelera de Drive (recuperable 30 días desde Drive).
 
@@ -57,7 +57,15 @@ Pasos:
 
 ```
 node dev/servidor-local.mjs --codigo     # http://localhost:8790  (simula Apps Script, Drive y Sheets)
-node dev/prueba-api.mjs NOVA-XXXX-XXXX   # 40 pruebas del servidor contra el simulador
+node dev/prueba-api.mjs NOVA-XXXX-XXXX   # 55 pruebas del servidor contra el simulador (borra dev/.sim para empezar limpio)
 ```
 
-Para actualizar el servidor real: `cd apps-script && clasp push`, y después en el editor *Gestionar implementaciones → Nueva versión*.
+Para actualizar el servidor real: `cd apps-script && clasp push`, y después en el editor *Gestionar implementaciones → Nueva versión* (o `clasp deploy -i <id de la implementación>`).
+
+## 5. Precios y cálculo de cotizaciones
+
+- Todos los precios viven en el catálogo (Drive › CONFIGURACIÓN). La página, el cotizador, el PDF, el mensaje de WhatsApp y la hoja usan el mismo cálculo: `apps-script/Cotizador.js` (se carga en el navegador y en Apps Script).
+- Una cotización separa el **pago mensual** (paquete, red adicional, gestión, campaña) de los **servicios por proyecto** (diseños individuales, reels, coberturas). «Total del primer mes» = mensual + proyecto.
+- Lo que un paquete ya incluye no se cobra otra vez; la inversión publicitaria del cliente es informativa y nunca se suma.
+- Las cotizaciones guardadas conservan sus precios aunque después cambies el catálogo.
+- La primera vez que el servidor 2.0 recibe una visita, migra el catálogo y los textos al esquema 2 y guarda una copia del catálogo anterior en Drive › CONFIGURACIÓN › RESPALDOS. Las cotizaciones y el portafolio no se tocan.

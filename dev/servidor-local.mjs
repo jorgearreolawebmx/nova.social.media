@@ -91,7 +91,7 @@ function Sheet(ssId, name) {
   return {
     setName: (n) => { sh().name = n; name = n; }, getRange: rango, setFrozenRows: () => {},
     appendRow: (row) => { sh().rows.push(row.map((v) => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v))); },
-    getLastRow: () => sh().rows.length, deleteRow: (r) => { sh().rows.splice(r - 1, 1); }
+    getLastRow: () => sh().rows.length, getMaxColumns: () => 26, insertColumnsAfter: () => {}, deleteRow: (r) => { sh().rows.splice(r - 1, 1); }
   };
 }
 function Spreadsheet(id) {
@@ -180,7 +180,7 @@ const contexto = vm.createContext({
   Logger: { log: (...a) => console.log('[Logger]', ...a) },
   DriveApp, SpreadsheetApp, Utilities, UrlFetchApp
 });
-for (const f of ['Defaults.js', 'Code.js']) vm.runInContext(fs.readFileSync(path.join(RAIZ, 'apps-script', f), 'utf8'), contexto, { filename: f });
+for (const f of ['Defaults.js', 'Cotizador.js', 'Code.js']) vm.runInContext(fs.readFileSync(path.join(RAIZ, 'apps-script', f), 'utf8'), contexto, { filename: f });
 if (!E.props.RAIZ) { console.log(contexto.configurar()); guardarEstado(); }
 if (process.argv.includes('--codigo')) { console.log(contexto.restablecerAcceso()); guardarEstado(); }
 

@@ -70,39 +70,29 @@ window.NOVA = window.NOVA || {};
     return `<img class="${extraClase || ''}" src="${N.esc(src)}" alt="${N.esc(m.titulo || '')}" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="${N.estiloEncuadre(m.encuadre)}">`;
   };
 
-  // ------------------------------------------------------------ cálculo de cotización (igual que el servidor)
-  N.MODALIDADES = { mensual: 'Contratación mensual', proyecto: 'Servicio por proyecto', individual: 'Servicios individuales' };
-  N.calcular = function (carrito, modalidad, cat) {
-    const cats = {}; (cat.categorias || []).forEach((c) => { cats[c.id] = c; });
-    const items = [];
-    (carrito || []).forEach((it) => {
-      if (!it || !(it.cantidad >= 1)) return;
-      if (it.tipo === 'paquete') {
-        const k = (cat.paquetes || []).find((p) => p.id === it.id); if (!k) return;
-        items.push({ tipo: 'paquete', id: k.id, nombre: k.nombre, categoria: 'Paquete ' + (k.periodicidad || ''), unidad: k.periodicidad === 'mensual' ? 'mes' : 'paquete', cantidad: it.cantidad, precio: k.precio, subtotal: k.precio * it.cantidad, desde: false });
-      } else {
-        const s = (cat.servicios || []).find((x) => x.id === it.id); if (!s) return;
-        items.push({ tipo: 'servicio', id: s.id, nombre: s.nombre, categoria: (cats[s.categoria] || {}).nombre || '', unidad: s.unidad, cantidad: it.cantidad, precio: s.precio, subtotal: s.precio * it.cantidad, desde: !!s.desde });
-      }
-    });
-    const mod = N.MODALIDADES[modalidad] ? modalidad : 'individual';
-    const subtotal = Math.round(items.reduce((a, b) => a + b.subtotal, 0) * 100) / 100;
-    const pct = Math.max(0, Math.min(90, Number(((cat.config || {}).descuentos || {})[mod]) || 0));
-    const descuento = Math.round(subtotal * pct) / 100;
-    return { items, modalidad: mod, modalidadNombre: N.MODALIDADES[mod], subtotal, descuentoPct: pct, descuento, total: Math.round((subtotal - descuento) * 100) / 100 };
-  };
+  // ------------------------------------------------------------ cálculo de cotización
+  // Usa NOVA_CALCULAR (apps-script/Cotizador.js), el mismo archivo que ejecuta el servidor.
+  N.calcular = (carrito, cat, opciones) => window.NOVA_CALCULAR(carrito, cat, opciones);
+  /** Texto de un paquete con su número de horas de sesión ({horas}). */
+  N.textoPaquete = (t, p) => String(t || '').replace(/\{horas\}/g, (p && p.sesionHoras) || 2);
 
-  /** Mensaje profesional para WhatsApp. */
+  /** Mensaje para WhatsApp: el cliente lo revisa y lo envía él mismo. */
   N.mensajeWhatsapp = function (folio, cliente, cot) {
     const l = ['Hola, NOVA Social Media. Quiero solicitar una cotización.', ''];
     if (folio) l.push('Folio: ' + folio);
-    l.push('Cliente: ' + cliente.nombre + (cliente.negocio ? ' · ' + cliente.negocio : ''));
-    l.push('Modalidad: ' + cot.modalidadNombre, '', 'Servicios solicitados:');
-    cot.items.forEach((i) => l.push('• ' + i.cantidad + ' × ' + i.nombre + ' — ' + N.dinero(i.subtotal)));
-    l.push('');
+    l.push('Nombre: ' + cliente.nombre);
+    if (cliente.negocio) l.push('Negocio: ' + cliente.negocio);
+    l.push('Paquete: ' + (cot.paquete ? cot.paquete.nombre + ' (' + N.dinero(cot.paquete.precio) + ' / mes)' : 'Ninguno, cotización a la medida'));
+    const extraMens = cot.items.filter((i) => i.tipo !== 'paquete' && i.cobro === 'mensual');
+    const proy = cot.items.filter((i) => i.cobro !== 'mensual');
+    if (extraMens.length) { l.push('', 'Servicios adicionales mensuales:'); extraMens.forEach((i) => l.push('• ' + i.cantidad + ' × ' + i.nombre + ' — ' + N.dinero(i.subtotal))); }
+    if (cot.mensual) l.push('Total mensual: ' + N.dinero(cot.mensual) + ' MXN');
+    if (proy.length) { l.push('', 'Servicios por proyecto:'); proy.forEach((i) => l.push('• ' + i.cantidad + ' × ' + i.nombre + ' — ' + N.dinero(i.subtotal))); l.push('Total por proyecto: ' + N.dinero(cot.proyecto) + ' MXN'); }
+    if (cot.mensual && cot.proyecto) l.push('', 'Total del primer mes: ' + N.dinero(cot.total) + ' MXN');
     if (cot.descuento) l.push('Descuento (' + cot.descuentoPct + '%): −' + N.dinero(cot.descuento));
-    l.push('Total estimado: ' + N.dinero(cot.total) + ' MXN');
-    if (cliente.observaciones) l.push('', 'Comentarios: ' + cliente.observaciones);
+    if (cot.compromisoMeses) l.push('', 'Contratación inicial mínima: ' + cot.compromisoMeses + ' meses (' + N.dinero(cot.compromisoTotal) + ' MXN en el periodo inicial).');
+    if (cot.tieneCampana) l.push('', 'Presupuesto de anuncios: no incluido, se paga directo a la plataforma' + (cot.inversionPublicitaria ? ' (planeo invertir ' + N.dinero(cot.inversionPublicitaria) + ').' : '.'));
+    if (cliente.observaciones) l.push('', 'Observaciones: ' + cliente.observaciones);
     l.push('', 'Quedo pendiente de su respuesta.');
     return l.join('\n');
   };

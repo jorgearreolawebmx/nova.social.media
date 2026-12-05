@@ -19,7 +19,7 @@
  */
 
 var NOVA = {
-  VERSION: '1.0.0',
+  VERSION: '2.0.0',
   CARPETA_RAIZ: 'NOVA SOCIAL MEDIA',
   SESION_HORAS: 12,
   ORIGENES: [/^https:\/\/jorgearreolawebmx\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/],
@@ -27,9 +27,8 @@ var NOVA = {
   MAX_VIDEO: 4 * 1024 * 1024 * 1024
 };
 var ESTADOS = ['Nueva', 'En seguimiento', 'Enviada', 'Aceptada', 'Rechazada'];
-var MODALIDADES = { mensual: 'Contratación mensual', proyecto: 'Servicio por proyecto', individual: 'Servicios individuales' };
-var COLUMNAS = ['folio', 'fecha', 'estado', 'cliente', 'negocio', 'telefono', 'email', 'modalidad', 'resumen', 'subtotal', 'descuentoPct', 'descuento', 'total', 'observaciones', 'origen', 'notas', 'actualizado', 'pdfId', 'datos'];
-var TITULOS = ['Folio', 'Fecha', 'Estado', 'Cliente', 'Negocio', 'Teléfono', 'Correo', 'Modalidad', 'Servicios', 'Subtotal', 'Descuento %', 'Descuento', 'Total', 'Observaciones', 'Origen', 'Notas internas', 'Actualizado', 'PDF (Drive)', 'Datos (no editar)'];
+var COLUMNAS = ['folio', 'fecha', 'estado', 'cliente', 'negocio', 'telefono', 'email', 'modalidad', 'resumen', 'subtotal', 'descuentoPct', 'descuento', 'total', 'observaciones', 'origen', 'notas', 'actualizado', 'pdfId', 'datos', 'mensual', 'proyecto', 'inversion'];
+var TITULOS = ['Folio', 'Fecha', 'Estado', 'Cliente', 'Negocio', 'Teléfono', 'Correo', 'Modalidad', 'Servicios', 'Subtotal', 'Descuento %', 'Descuento', 'Total', 'Observaciones', 'Origen', 'Notas internas', 'Actualizado', 'PDF (Drive)', 'Datos (no editar)', 'Total mensual', 'Servicios por proyecto', 'Inversión publicitaria del cliente (no incluida)'];
 var SUBCARPETAS = ['PORTAFOLIO', 'COTIZACIONES', 'GALERÍAS', 'RECURSOS', 'CONFIGURACIÓN'];
 var DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 
@@ -237,7 +236,50 @@ function limpiarSesiones_() {
 }
 
 // ================================================================== contenido público
+// ================================================================== migración de esquema (una sola vez)
+/**
+ * Pasa el catálogo anterior (seis paquetes) y los textos de la página al esquema 2 (tres paquetes).
+ * Antes de cambiar nada guarda una copia de los JSON actuales en CONFIGURACIÓN/RESPALDOS.
+ * No toca el portafolio (fotos, videos, galerías) ni las cotizaciones guardadas.
+ */
+function migrarEsquema_() {
+  if (prop_('ESQUEMA') === '2') return false;
+  var cat = leerDoc_('catalogo'), sitio = leerDoc_('sitio');
+  if (cat.esquema === 2 && sitio.esquema === 2) { PropertiesService.getScriptProperties().setProperty('ESQUEMA', '2'); invalidarPublico_(); return false; }
+  var lock = bloquear_();
+  try {
+    cat = leerDoc_('catalogo'); sitio = leerDoc_('sitio');
+    if (cat.esquema === 2 && sitio.esquema === 2) { PropertiesService.getScriptProperties().setProperty('ESQUEMA', '2'); return false; }
+    var resp = subcarpeta_(carpeta_('CONFIGURACIÓN'), 'RESPALDOS');
+    var sello = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd_HHmm');
+    var D = JSON.parse(JSON.stringify(NOVA_DEFAULTS));
+    if (cat.esquema !== 2) {
+      resp.createFile('catalogo-antes-de-esquema2_' + sello + '.json', JSON.stringify(cat, null, 1), 'application/json');
+      var nc = D.catalogo;
+      nc.config.vigenciaDias = (cat.config && cat.config.vigenciaDias) || nc.config.vigenciaDias;
+      nc.rev = cat.rev + 1;
+      escribirDoc_('catalogo', nc);
+    }
+    if (sitio.esquema !== 2) {
+      resp.createFile('sitio-antes-de-esquema2_' + sello + '.json', JSON.stringify(sitio, null, 1), 'application/json');
+      var ns = D.sitio;
+      if (sitio.rev > 1) {
+        // Se conservan los textos que ya editaste y que no cambian con la nueva oferta.
+        ['contacto', 'nosotros', 'footer'].forEach(function (k) { if (sitio[k]) ns[k] = sitio[k]; });
+        if (sitio.hero && sitio.hero.imagen) ns.hero.imagen = sitio.hero.imagen;
+      }
+      ns.rev = sitio.rev + 1;
+      escribirDoc_('sitio', ns);
+    }
+    PropertiesService.getScriptProperties().setProperty('ESQUEMA', '2');
+    invalidarPublico_();
+    console.log('Migración al esquema 2 completada (respaldo ' + sello + ').');
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
 function publico_() {
+  migrarEsquema_();
   var cache = CacheService.getScriptCache();
   var n = Number(cache.get('pub:n') || 0);
   if (n) {
@@ -300,8 +342,9 @@ function guardarCotizacion_(p) {
   if (telefono.length < 10) throw publicoErr_('Escribe un teléfono de 10 dígitos.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw publicoErr_('El correo electrónico no es válido.');
   var cat = leerDoc_('catalogo');
-  var cot = calcularCotizacion_(p.items, p.modalidad, cat);
+  var cot = NOVA_CALCULAR(p.items, cat, { inversionPublicitaria: c.inversion });
   if (!cot.items.length) throw publicoErr_('Agrega al menos un servicio o paquete a tu cotización.');
+  if (cot.compromisoMeses && p.aceptaCompromiso !== true) throw publicoErr_(cot.paquete.nombre + ' requiere una contratación inicial mínima de ' + cot.compromisoMeses + ' meses. Confirma que lo leíste para continuar.');
   var origen = p.origen === 'whatsapp' ? 'WhatsApp' : 'Guardada en la página';
   var ahora = new Date();
 
@@ -314,9 +357,10 @@ function guardarCotizacion_(p) {
     var sh = hoja_();
     var reg = {
       folio: folio, fecha: ahora, estado: 'Nueva', cliente: nombre, negocio: negocio, telefono: telefono, email: email,
-      modalidad: MODALIDADES[cot.modalidad], resumen: resumenItems_(cot.items), subtotal: cot.subtotal, descuentoPct: cot.descuentoPct,
+      modalidad: cot.modalidadNombre, resumen: resumenItems_(cot.items), subtotal: cot.subtotal, descuentoPct: cot.descuentoPct,
       descuento: cot.descuento, total: cot.total, observaciones: observaciones, origen: origen, notas: '', actualizado: ahora, pdfId: '',
-      datos: JSON.stringify({ items: cot.items, modalidad: cot.modalidad, historial: [{ fecha: ahora.toISOString(), texto: 'Cotización recibida (' + origen + ')' }] })
+      mensual: cot.mensual, proyecto: cot.proyecto, inversion: cot.inversionPublicitaria || '',
+      datos: JSON.stringify(datosExtra_(cot, [{ fecha: ahora.toISOString(), texto: 'Cotización recibida (' + origen + ')' + (cot.compromisoMeses ? ' · aceptó la permanencia mínima de ' + cot.compromisoMeses + ' meses' : '') }]))
     };
     sh.appendRow(COLUMNAS.map(function (k) { return celda_(reg[k]); }));
     fila = sh.getLastRow();
@@ -331,38 +375,11 @@ function guardarCotizacion_(p) {
   return { folio: folio, fecha: ahora.toISOString(), cotizacion: cot };
 }
 
-function calcularCotizacion_(items, modalidad, cat) {
-  var lista = Array.isArray(items) ? items.slice(0, 80) : [];
-  var servicios = {}, paquetes = {}, cats = {};
-  cat.categorias.forEach(function (c) { cats[c.id] = c; });
-  cat.servicios.forEach(function (s) { if (s.activo !== false && cats[s.categoria] && cats[s.categoria].activa !== false) servicios[s.id] = s; });
-  cat.paquetes.forEach(function (k) { if (k.activo !== false) paquetes[k.id] = k; });
-  var out = [], vistos = {};
-  lista.forEach(function (it) {
-    if (!it) return;
-    var id = String(it.id || ''), tipo = it.tipo === 'paquete' ? 'paquete' : 'servicio';
-    var clave = tipo + ':' + id;
-    if (vistos[clave]) return;
-    var cant = Math.floor(Number(it.cantidad) || 0);
-    if (cant < 1) return;
-    if (tipo === 'paquete') {
-      var k = paquetes[id]; if (!k) return;
-      cant = Math.min(cant, 24);
-      out.push({ tipo: 'paquete', id: id, nombre: k.nombre, categoria: 'Paquete ' + (k.periodicidad || ''), unidad: k.periodicidad === 'mensual' ? 'mes' : 'paquete',
-        cantidad: cant, precio: num_(k.precio), subtotal: redondear_(num_(k.precio) * cant), desde: false });
-    } else {
-      var s = servicios[id]; if (!s) return;
-      cant = Math.min(cant, 9999);
-      out.push({ tipo: 'servicio', id: id, nombre: s.nombre, categoria: (cats[s.categoria] || {}).nombre || '', unidad: s.unidad || 'unidad',
-        cantidad: cant, precio: num_(s.precio), subtotal: redondear_(num_(s.precio) * cant), desde: !!s.desde });
-    }
-    vistos[clave] = 1;
-  });
-  var mod = MODALIDADES[modalidad] ? modalidad : 'individual';
-  var subtotal = redondear_(out.reduce(function (a, b) { return a + b.subtotal; }, 0));
-  var pct = Math.max(0, Math.min(90, num_(((cat.config || {}).descuentos || {})[mod])));
-  var desc = redondear_(subtotal * pct / 100);
-  return { items: out, modalidad: mod, modalidadNombre: MODALIDADES[mod], subtotal: subtotal, descuentoPct: pct, descuento: desc, total: redondear_(subtotal - desc) };
+/** Datos de la cotización que se guardan en la columna «Datos» (precios históricos: no se recalculan). */
+function datosExtra_(cot, historial) {
+  return { esquema: 2, items: cot.items, modalidad: cot.modalidad, historial: historial, mensual: cot.mensual, proyecto: cot.proyecto,
+    paquete: cot.paquete, compromisoMeses: cot.compromisoMeses, compromisoTotal: cot.compromisoTotal, omitidos: cot.omitidos,
+    tieneCampana: cot.tieneCampana, inversionPublicitaria: cot.inversionPublicitaria };
 }
 
 function listarCotizaciones_() {
@@ -413,7 +430,13 @@ function pdfCotizacion_(p) {
 
 function hoja_() {
   var ss = SpreadsheetApp.openById(prop_('SHEET_ID'));
-  return ss.getSheetByName('Cotizaciones') || ss.getSheets()[0];
+  var sh = ss.getSheetByName('Cotizaciones') || ss.getSheets()[0];
+  if (prop_('HOJA_COLS') !== String(COLUMNAS.length)) {
+    if (sh.getMaxColumns() < COLUMNAS.length) sh.insertColumnsAfter(sh.getMaxColumns(), COLUMNAS.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, TITULOS.length).setValues([TITULOS]).setFontWeight('bold').setBackground('#090909').setFontColor('#ffffff');
+    PropertiesService.getScriptProperties().setProperty('HOJA_COLS', String(COLUMNAS.length));
+  }
+  return sh;
 }
 function celda_(v) {
   if (v instanceof Date || typeof v === 'number') return v;
@@ -433,6 +456,12 @@ function filaObjeto_(row) {
   var d = {}; try { d = JSON.parse(o.datos || '{}'); } catch (e) { d = {}; }
   delete o.datos;
   o.items = d.items || []; o.modalidadId = d.modalidad || ''; o.historial = d.historial || [];
+  o.esquema = d.esquema || 1;
+  if (o.esquema === 2) {
+    o.mensual = num_(d.mensual); o.proyecto = num_(d.proyecto); o.paquete = d.paquete || null; o.compromisoMeses = num_(d.compromisoMeses);
+    o.compromisoTotal = num_(d.compromisoTotal); o.omitidos = d.omitidos || []; o.tieneCampana = !!d.tieneCampana; o.inversionPublicitaria = num_(d.inversionPublicitaria);
+  }
+  delete o.inversion;
   return o;
 }
 function escribirFila_(fila, c) {
@@ -440,7 +469,14 @@ function escribirFila_(fila, c) {
   COLUMNAS.forEach(function (k) { reg[k] = c[k]; });
   reg.fecha = c.fecha ? new Date(c.fecha) : new Date();
   reg.actualizado = new Date(c.actualizado);
-  reg.datos = JSON.stringify({ items: c.items, modalidad: c.modalidadId, historial: c.historial });
+  if (c.esquema === 2) {
+    reg.datos = JSON.stringify(datosExtra_({ items: c.items, modalidad: c.modalidadId, mensual: c.mensual, proyecto: c.proyecto, paquete: c.paquete, compromisoMeses: c.compromisoMeses,
+      compromisoTotal: c.compromisoTotal, omitidos: c.omitidos, tieneCampana: c.tieneCampana, inversionPublicitaria: c.inversionPublicitaria }, c.historial));
+    reg.inversion = c.inversionPublicitaria || '';
+  } else {
+    reg.datos = JSON.stringify({ items: c.items, modalidad: c.modalidadId, historial: c.historial });
+    reg.mensual = ''; reg.proyecto = ''; reg.inversion = '';
+  }
   hoja_().getRange(fila, 1, 1, COLUMNAS.length).setValues([COLUMNAS.map(function (k) { return celda_(reg[k]); })]);
 }
 function buscarFila_(folio) {
@@ -460,20 +496,26 @@ function resumenItems_(items) {
 function crearPdfDrive_(folio, fecha, c, cot, cat) {
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); };
   var tz = Session.getScriptTimeZone();
-  var filas = cot.items.map(function (i) {
-    return '<tr><td>' + esc(i.nombre) + '<br><small>' + esc(i.categoria) + '</small></td><td class="n">' + i.cantidad + '</td><td class="n">' + (i.desde ? 'Desde ' : '') + dinero_(i.precio) + '</td><td class="n">' + dinero_(i.subtotal) + '</td></tr>';
-  }).join('');
-  var html = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;color:#111;font-size:11px;margin:28px}h1{font-size:22px;margin:0}' +
-    '.top{background:#090909;color:#fff;padding:18px 22px}.top small{color:#d8ff42;letter-spacing:2px}table{width:100%;border-collapse:collapse;margin-top:16px}' +
+  var tabla = function (titulo, filas, etiquetaTotal, total) {
+    if (!filas.length) return '';
+    return '<h3>' + esc(titulo) + '</h3><table><tr><th>Servicio</th><th class="n">Cantidad</th><th class="n">Precio unitario</th><th class="n">Subtotal</th></tr>' +
+      filas.map(function (i) { return '<tr><td>' + esc(i.nombre) + '<br><small>' + esc(i.categoria) + '</small></td><td class="n">' + i.cantidad + '</td><td class="n">' + (i.desde ? 'Desde ' : '') + dinero_(i.precio) + '</td><td class="n">' + dinero_(i.subtotal) + '</td></tr>'; }).join('') +
+      '<tr class="st"><td colspan="3" class="n">' + esc(etiquetaTotal) + '</td><td class="n">' + dinero_(total) + '</td></tr></table>';
+  };
+  var mens = cot.items.filter(function (i) { return i.cobro === 'mensual'; }), proy = cot.items.filter(function (i) { return i.cobro !== 'mensual'; });
+  var html = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;color:#111;font-size:11px;margin:28px}h1{font-size:22px;margin:0}h3{font-size:13px;margin:18px 0 0}' +
+    '.top{background:#090909;color:#fff;padding:18px 22px}.top small{color:#d8ff42;letter-spacing:2px}table{width:100%;border-collapse:collapse;margin-top:8px}' +
     'th{background:#111;color:#fff;text-align:left;padding:7px}td{border-bottom:1px solid #ddd;padding:7px;vertical-align:top}.n{text-align:right;white-space:nowrap}' +
-    '.tot td{border:0;padding:4px 7px}.big{font-size:16px;font-weight:bold}small{color:#666}</style></head><body>' +
+    '.st td{font-weight:bold;border:0}.tot td{border:0;padding:4px 7px}.big{font-size:16px;font-weight:bold}small{color:#666}.caja{border:1px solid #111;padding:10px;margin-top:14px}</style></head><body>' +
     '<div class="top"><small>NOVA SOCIAL MEDIA · COTIZACIÓN</small><h1>' + esc(folio) + '</h1>' + Utilities.formatDate(fecha, tz, 'dd/MM/yyyy HH:mm') + '</div>' +
     '<p><b>Cliente:</b> ' + esc(c.nombre) + (c.negocio ? ' · <b>Negocio:</b> ' + esc(c.negocio) : '') + '<br><b>Teléfono:</b> ' + esc(c.telefono) +
-    (c.email ? ' · <b>Correo:</b> ' + esc(c.email) : '') + '<br><b>Modalidad:</b> ' + esc(cot.modalidadNombre) + '</p>' +
-    '<table><tr><th>Servicio</th><th class="n">Cantidad</th><th class="n">Precio unitario</th><th class="n">Subtotal</th></tr>' + filas + '</table>' +
-    '<table class="tot"><tr><td class="n">Subtotal</td><td class="n" style="width:120px">' + dinero_(cot.subtotal) + '</td></tr>' +
-    (cot.descuento ? '<tr><td class="n">Descuento (' + cot.descuentoPct + '%)</td><td class="n">−' + dinero_(cot.descuento) + '</td></tr>' : '') +
-    '<tr><td class="n big">Total estimado</td><td class="n big">' + dinero_(cot.total) + ' MXN</td></tr></table>' +
+    (c.email ? ' · <b>Correo:</b> ' + esc(c.email) : '') + '<br><b>Propuesta:</b> ' + esc(cot.modalidadNombre) + '</p>' +
+    tabla('Contratación mensual', mens, 'Total mensual', cot.mensual) + tabla('Servicios por proyecto (pago único)', proy, 'Total del proyecto', cot.proyecto) +
+    '<table class="tot">' + (cot.mensual && cot.proyecto ? '<tr><td class="n">Pago mensual recurrente</td><td class="n" style="width:120px">' + dinero_(cot.mensual) + '</td></tr>' : '') +
+    '<tr><td class="n big">' + (cot.mensual && cot.proyecto ? 'Total del primer mes' : cot.mensual ? 'Total mensual' : 'Total del proyecto') + '</td><td class="n big">' + dinero_(cot.total) + ' MXN</td></tr></table>' +
+    (cot.compromisoMeses ? '<div class="caja"><b>Contratación inicial mínima de ' + cot.compromisoMeses + ' meses.</b> Equivale a ' + dinero_(cot.compromisoTotal) + ' MXN durante el periodo inicial (' + dinero_(cot.mensual) + ' × ' + cot.compromisoMeses + ').</div>' : '') +
+    (cot.tieneCampana ? '<div class="caja"><b>Publicidad:</b> los honorarios de gestión de NOVA están incluidos arriba. El presupuesto de anuncios no está incluido y se paga directamente a la plataforma' +
+      (cot.inversionPublicitaria ? ' (inversión estimada por el cliente: ' + dinero_(cot.inversionPublicitaria) + ' MXN, no incluida en el total).' : '.') + '</div>' : '') +
     (c.observaciones ? '<p><b>Observaciones:</b><br>' + esc(c.observaciones).replace(/\n/g, '<br>') + '</p>' : '') +
     '<p><small>' + esc((cat.config || {}).notaCotizacion || '') + '</small></p></body></html>';
   var blob = Utilities.newBlob(html, 'text/html', folio + '.html').getAs('application/pdf').setName(folio + '.pdf');
@@ -483,6 +525,7 @@ function crearPdfDrive_(folio, fecha, c, cot, cat) {
 
 // ================================================================== administración de contenido
 function obtenerAdmin_() {
+  migrarEsquema_();
   var mapa = JSON.parse(prop_('CARPETAS') || '{}');
   return {
     catalogo: leerDoc_('catalogo'), sitio: leerDoc_('sitio'), portafolio: leerDoc_('portafolio'),
@@ -519,6 +562,8 @@ function limpiarCatalogo_(d) {
     ids['s' + id] = 1;
     return { id: id, categoria: catIds.indexOf(s.categoria) >= 0 ? s.categoria : (catIds[0] || ''), nombre: texto_(s.nombre, 120) || 'Servicio',
       descripcion: texto_(s.descripcion, 600), precio: Math.max(0, num_(s.precio)), unidad: texto_(s.unidad, 30) || 'unidad', desde: !!s.desde,
+      cobro: s.cobro === 'mensual' ? 'mensual' : 'unico', grupo: slug_(s.grupo || ''), requiere: s.requiere === 'base' ? 'base' : '',
+      detalles: arr_(s.detalles, 20).map(function (b) { return texto_(b, 200); }).filter(String),
       imagen: imagenRef_(s.imagen), activo: s.activo !== false };
   });
   var servIds = servicios.map(function (s) { return s.id; });
@@ -529,13 +574,16 @@ function limpiarCatalogo_(d) {
     return { id: id, nombre: texto_(k.nombre, 80) || 'Paquete', tipo: texto_(k.tipo, 40), etiqueta: texto_(k.etiqueta, 40), descripcion: texto_(k.descripcion, 600),
       precio: Math.max(0, num_(k.precio)), periodicidad: texto_(k.periodicidad, 30) || 'mensual',
       incluye: arr_(k.incluye, 30).map(function (i) { return { servicio: servIds.indexOf(i.servicio) >= 0 ? i.servicio : '', cantidad: Math.max(0, Math.floor(num_(i.cantidad))), texto: texto_(i.texto, 160) }; }),
-      beneficios: arr_(k.beneficios, 20).map(function (b) { return texto_(b, 160); }).filter(String), imagen: imagenRef_(k.imagen), destacado: !!k.destacado, activo: k.activo !== false };
+      beneficios: arr_(k.beneficios, 20).map(function (b) { return texto_(b, 160); }).filter(String), imagen: imagenRef_(k.imagen), destacado: !!k.destacado, activo: k.activo !== false,
+      compromisoMeses: Math.max(0, Math.min(36, Math.floor(num_(k.compromisoMeses)))), sesionHoras: Math.max(0, Math.min(24, num_(k.sesionHoras))), redAdicional: k.redAdicional !== false,
+      noIncluye: arr_(k.noIncluye, 20).map(function (b) { return texto_(b, 200); }).filter(String), condiciones: texto_(k.condiciones, 1500),
+      pilares: arr_(k.pilares, 8).map(function (b) { return texto_(b, 40); }).filter(String),
+      bloquea: arr_(k.bloquea, 40).filter(function (id) { return servIds.indexOf(id) >= 0; }) };
   });
-  var cf = d.config || {}, ds = cf.descuentos || {};
-  return { categorias: cats, servicios: servicios, paquetes: paquetes, config: {
-    descuentos: { mensual: pct_(ds.mensual), proyecto: pct_(ds.proyecto), individual: pct_(ds.individual) },
+  var cf = d.config || {};
+  return { esquema: 2, categorias: cats, servicios: servicios, paquetes: paquetes, config: {
     vigenciaDias: Math.max(1, Math.min(365, Math.floor(num_(cf.vigenciaDias) || 15))),
-    notaCotizacion: texto_(cf.notaCotizacion, 1200), notaPaquetes: texto_(cf.notaPaquetes, 1200) } };
+    notaCotizacion: texto_(cf.notaCotizacion, 1200), notaPaquetes: texto_(cf.notaPaquetes, 1200), notaPublicidad: texto_(cf.notaPublicidad, 1200) } };
 }
 
 function limpiarSitio_(d) {
@@ -550,6 +598,7 @@ function limpiarSitio_(d) {
   limpio.secciones = arr_(limpio.secciones, 20).filter(function (s) { return s && validas.indexOf(s.id) >= 0; });
   validas.forEach(function (id) { if (!limpio.secciones.some(function (s) { return s.id === id; })) limpio.secciones.push({ id: id, nombre: id, visible: true }); });
   limpio.secciones.forEach(function (s) { if (s.id === 'inicio') s.visible = true; });
+  limpio.esquema = 2;
   return limpio;
 }
 function limpiarValor_(v, prof) {

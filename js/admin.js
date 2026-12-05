@@ -249,8 +249,9 @@
     try {
       const k = A.sitio.contacto || {};
       const blob = await N.pdfCotizacion({ folio: c.folio, fecha: c.fecha, estado: c.estado, cliente: { nombre: c.cliente, negocio: c.negocio, telefono: c.telefono, email: c.email, observaciones: c.observaciones },
-        cot: { items: c.items, modalidadNombre: c.modalidad, subtotal: c.subtotal, descuento: c.descuento, descuentoPct: c.descuentoPct, total: c.total },
-        vigenciaDias: A.cat.config.vigenciaDias, nota: A.cat.config.notaCotizacion, contacto: ['NOVA Social Media', k.telefono ? 'WhatsApp ' + k.telefono : '', k.email].filter(Boolean).join('  ·  ') });
+        cot: { esquema: c.esquema, items: c.items, modalidadNombre: c.modalidad, subtotal: c.subtotal, descuento: c.descuento, descuentoPct: c.descuentoPct, total: c.total,
+          mensual: c.mensual, proyecto: c.proyecto, paquete: c.paquete, compromisoMeses: c.compromisoMeses, compromisoTotal: c.compromisoTotal, omitidos: c.omitidos || [], tieneCampana: c.tieneCampana, inversionPublicitaria: c.inversionPublicitaria },
+        vigenciaDias: A.cat.config.vigenciaDias, nota: A.cat.config.notaCotizacion, notaPublicidad: A.cat.config.notaPublicidad, contacto: ['NOVA Social Media', k.telefono ? 'WhatsApp ' + k.telefono : '', k.email].filter(Boolean).join('  ·  ') });
       N.descargar(blob, c.folio + '-' + N.slug(c.cliente) + '.pdf');
     } catch (e) { N.toast('No se pudo crear el PDF: ' + e.message, 'error'); }
     if (boton) boton.classList.remove('cargando');
@@ -258,11 +259,20 @@
   function exportarCsv() {
     const l = filtradas();
     const cols = [['Folio', 'folio'], ['Fecha', (c) => new Date(c.fecha).toLocaleString('es-MX')], ['Estado', 'estado'], ['Cliente', 'cliente'], ['Negocio', 'negocio'], ['Teléfono', 'telefono'], ['Correo', 'email'], ['Modalidad', 'modalidad'],
-      ['Servicios', (c) => c.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.precio}) = ${i.subtotal}`).join(' | ')], ['Subtotal', 'subtotal'], ['Descuento %', 'descuentoPct'], ['Descuento', 'descuento'], ['Total', 'total'], ['Observaciones', 'observaciones'], ['Origen', 'origen'], ['Notas internas', 'notas']];
+      ['Servicios', (c) => c.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.precio}) = ${i.subtotal}`).join(' | ')], ['Total mensual', (c) => c.esquema === 2 ? c.mensual : ''], ['Servicios por proyecto', (c) => c.esquema === 2 ? c.proyecto : ''], ['Permanencia (meses)', (c) => c.compromisoMeses || ''], ['Inversión publicitaria del cliente (no incluida)', (c) => c.inversionPublicitaria || ''], ['Subtotal', 'subtotal'], ['Descuento %', 'descuentoPct'], ['Descuento', 'descuento'], ['Total', 'total'], ['Observaciones', 'observaciones'], ['Origen', 'origen'], ['Notas internas', 'notas']];
     const celda = (v) => { v = v == null ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
     const csv = '﻿' + [cols.map((c) => celda(c[0])).join(',')].concat(l.map((c) => cols.map(([, k]) => celda(typeof k === 'function' ? k(c) : c[k])).join(','))).join('\r\n');
     N.descargar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'cotizaciones-nova-' + new Date().toISOString().slice(0, 10) + '.csv');
     N.toast(l.length + ' cotizaciones exportadas.');
+  }
+  /** Tabla de conceptos: en cotizaciones v2 separa el pago mensual de los servicios por proyecto. */
+  function tablaItems(c) {
+    const filas = (items) => items.map((i) => `<tr><td><b>${esc(i.nombre)}</b><small>${esc(i.tipo === 'paquete' ? 'Paquete mensual' : i.categoria)} · por ${esc(i.unidad)}</small></td><td class="der">${i.cantidad}</td><td class="der">${i.desde ? 'Desde ' : ''}${$d(i.precio)}</td><td class="der"><b>${$d(i.subtotal)}</b></td></tr>`).join('');
+    const cab = '<thead><tr><th>Servicio</th><th class="der">Cant.</th><th class="der">P. unitario</th><th class="der">Subtotal</th></tr></thead>';
+    if (c.esquema !== 2) return `<div class="tabla-wrap"><table class="tabla">${cab}<tbody>${filas(c.items)}</tbody></table></div>`;
+    const mens = c.items.filter((i) => i.cobro === 'mensual'), proy = c.items.filter((i) => i.cobro !== 'mensual');
+    return (mens.length ? `<h4 class="sub-tabla">Pago mensual</h4><div class="tabla-wrap"><table class="tabla">${cab}<tbody>${filas(mens)}</tbody></table></div>` : '') +
+      (proy.length ? `<h4 class="sub-tabla">Servicios por proyecto (pago único)</h4><div class="tabla-wrap"><table class="tabla">${cab}<tbody>${filas(proy)}</tbody></table></div>` : '');
   }
   function abrirCotizacion(folio) {
     const c = (A.cots || []).find((x) => x.folio === folio); if (!c) return;
@@ -274,11 +284,13 @@
         <div><span class="et">Teléfono</span><b><a href="tel:${esc(c.telefono)}">${esc(c.telefono)}</a></b></div><div><span class="et">Correo</span><b>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '—'}</b></div>
         <div><span class="et">Modalidad</span><b>${esc(c.modalidad)}</b></div><div><span class="et">Actualizada</span><b>${N.fecha(c.actualizado, true)}</b></div>
       </div>
-      <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Servicio</th><th class="der">Cant.</th><th class="der">P. unitario</th><th class="der">Subtotal</th></tr></thead>
-      <tbody>${c.items.map((i) => `<tr><td><b>${esc(i.nombre)}</b><small>${esc(i.categoria)} · por ${esc(i.unidad)}</small></td><td class="der">${i.cantidad}</td><td class="der">${i.desde ? 'Desde ' : ''}${$d(i.precio)}</td><td class="der"><b>${$d(i.subtotal)}</b></td></tr>`).join('')}</tbody></table></div>
-      <div class="cot-det-tot"><div><span>Subtotal</span><b>${$d(c.subtotal)}</b></div>
+      ${tablaItems(c)}
+      ${c.esquema === 2 && (c.omitidos || []).length ? `<p class="ayuda">Sin costo adicional: ${esc(c.omitidos.map((o) => o.nombre + ' (' + o.motivo + ')').join('; '))}.</p>` : ''}
+      ${c.compromisoMeses ? `<p class="aviso-adm">Permanencia mínima aceptada por el cliente: <b>${c.compromisoMeses} meses</b> · ${$d(c.mensual)} × ${c.compromisoMeses} = <b>${$d(c.compromisoTotal)}</b></p>` : ''}
+      ${c.tieneCampana ? `<p class="ayuda">Inversión publicitaria del cliente (no incluida en el total): <b>${c.inversionPublicitaria ? $d(c.inversionPublicitaria) + ' / mes' : 'por definir'}</b></p>` : ''}
+      <div class="cot-det-tot">${c.esquema === 2 ? `<div><span>Total mensual</span><b>${$d(c.mensual)}</b></div><div><span>Servicios por proyecto</span><b>${$d(c.proyecto)}</b></div>` : ''}<div><span>${c.esquema === 2 ? 'Primer mes (antes de descuento)' : 'Subtotal'}</span><b>${$d(c.subtotal)}</b></div>
         <div><label for="dPct">Descuento %</label><input id="dPct" type="number" min="0" max="100" step="0.5" value="${c.descuentoPct || 0}"> <b id="dMonto">−${$d(c.descuento)}</b></div>
-        <div class="grande"><span>Total</span><b id="dTotal">${$d(c.total)} MXN</b></div></div>
+        <div class="grande"><span>${c.esquema === 2 ? 'Total del primer mes' : 'Total'}</span><b id="dTotal">${$d(c.total)} MXN</b></div></div>
       ${c.observaciones ? `<div class="obs"><span class="et">Observaciones del cliente</span><p>${esc(c.observaciones).replace(/\n/g, '<br>')}</p></div>` : ''}
       <div class="form-grid" style="margin-top:18px"><div class="campo"><label for="dEstado">Estado</label><select id="dEstado">${ESTADOS.map((e) => `<option ${e === c.estado ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
         <div class="campo ancho"><label for="dNotas">Notas internas <small>(solo las ves tú)</small></label><textarea id="dNotas" maxlength="3000">${esc(c.notas)}</textarea></div></div>
@@ -315,7 +327,7 @@
               <div class="adm-acc">${interruptor(`data-cat-activa="${esc(c.id)}"`, c.activa !== false, c.activa !== false ? 'Visible' : 'Oculta')}<button class="btn btn-linea btn-chico" data-editar-cat="${esc(c.id)}">Editar</button><button class="btn btn-linea btn-chico peligro-t" data-borrar-cat="${esc(c.id)}">Eliminar</button></div></div>
             <div class="tarjeta sin-pad"><ul class="servs-adm" id="ordServs">${servs.map((s) => `<li data-id="${esc(s.id)}" class="${s.activo === false ? 'apagado' : ''}" tabindex="0">
                 <span class="asa" aria-hidden="true">⋮⋮</span>
-                <div class="sa-txt"><b>${esc(s.nombre)}</b><small>${esc(s.descripcion)}</small></div>
+                <div class="sa-txt"><b>${esc(s.nombre)}</b><small>${s.cobro === 'mensual' ? '<em class="cobro-m">Mensual</em> ' : '<em class="cobro-u">Pago único</em> '}${esc(s.descripcion)}</small></div>
                 <label class="sa-precio"><span class="sr">Precio de ${esc(s.nombre)}</span>${s.desde ? '<em>desde</em>' : ''}<span>$</span><input type="number" min="0" step="1" inputmode="decimal" value="${s.precio}" data-precio="${esc(s.id)}"><small>/ ${esc(s.unidad)}</small></label>
                 ${interruptor(`data-serv-activo="${esc(s.id)}"`, s.activo !== false)}
                 <div class="sa-acc"><button class="ico-btn" type="button" data-editar-serv="${esc(s.id)}" aria-label="Editar ${esc(s.nombre)}" title="Editar">✎</button><button class="ico-btn" type="button" data-dup-serv="${esc(s.id)}" aria-label="Duplicar" title="Duplicar">⧉</button><button class="ico-btn peligro" type="button" data-borrar-serv="${esc(s.id)}" aria-label="Eliminar ${esc(s.nombre)}" title="Eliminar">🗑</button></div></li>`).join('') || '<li class="vacio-adm">Esta categoría no tiene servicios todavía.</li>'}</ul></div>` : '<div class="vacio-adm">Crea tu primera categoría.</div>'}</div>
@@ -391,7 +403,7 @@
     };
   }
   function editarServicio(s) {
-    const nuevo = !s; s = s || { id: '', categoria: A.sub, nombre: '', descripcion: '', precio: 0, unidad: 'pieza', desde: false, activo: true, imagen: null };
+    const nuevo = !s; s = s || { id: '', categoria: A.sub, nombre: '', descripcion: '', precio: 0, unidad: 'pieza', cobro: 'unico', grupo: '', requiere: '', detalles: [], desde: false, activo: true, imagen: null };
     const refs = { imagen: s.imagen };
     const m = N.modal(`<h3>${nuevo ? 'Nuevo servicio' : 'Editar servicio'}</h3><form class="form-grid" style="margin-top:18px">
       <div class="campo ancho"><label for="sN">Nombre</label><input id="sN" required maxlength="120" value="${esc(s.nombre)}"></div>
@@ -400,12 +412,17 @@
       <div class="campo"><label for="sU">Unidad <small>(diseño, video, hora, sesión…)</small></label><input id="sU" maxlength="30" value="${esc(s.unidad)}"></div>
       <div class="campo"><label for="sC">Categoría</label><select id="sC">${A.cat.categorias.map((c) => `<option value="${esc(c.id)}" ${c.id === s.categoria ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
       <div class="campo"><span class="label-falso">Opciones</span>${interruptor('id="sDe"', s.desde, 'Precio «desde»')}${interruptor('id="sA"', s.activo !== false, 'Activo en la página')}</div>
+      <div class="campo"><label for="sCo">Tipo de cobro</label><select id="sCo"><option value="unico" ${s.cobro !== 'mensual' ? 'selected' : ''}>Pago único (por proyecto)</option><option value="mensual" ${s.cobro === 'mensual' ? 'selected' : ''}>Mensual (se suma al pago mensual)</option></select></div>
+      <div class="campo"><label for="sG">Grupo excluyente <small>(opcional: solo se elige uno del mismo grupo)</small></label><input id="sG" maxlength="30" value="${esc(s.grupo || '')}" placeholder="ej. gestion"></div>
+      <div class="campo ancho"><span class="label-falso">Regla</span>${interruptor('id="sRq"', s.requiere === 'base', 'Solo se cobra junto con un paquete o la gestión de contenido (ej. red social adicional)')}</div>
+      <div class="campo ancho"><label for="sDt">Detalles que verá el cliente <small>(uno por línea)</small></label><textarea id="sDt" maxlength="2000" rows="4">${esc((s.detalles || []).join('\n'))}</textarea></div>
       <div class="ancho">${campoImagen('imagen', refs.imagen, 'Fotografía del servicio <small>(opcional)</small>', '21/9')}</div>
       <div class="acciones ancho" style="display:flex;gap:10px"><button class="btn btn-lima" type="submit">Guardar servicio</button></div></form>`, { clase: 'modal-ancho' });
     activarCamposImagen(m.el, refs);
     $('form', m.el).onsubmit = (e) => {
       e.preventDefault();
-      Object.assign(s, { nombre: $('#sN', m.el).value.trim(), descripcion: $('#sD', m.el).value.trim(), precio: Math.max(0, Number($('#sP', m.el).value) || 0), unidad: $('#sU', m.el).value.trim() || 'pieza', categoria: $('#sC', m.el).value, desde: $('#sDe', m.el).checked, activo: $('#sA', m.el).checked, imagen: refs.imagen });
+      Object.assign(s, { nombre: $('#sN', m.el).value.trim(), descripcion: $('#sD', m.el).value.trim(), precio: Math.max(0, Number($('#sP', m.el).value) || 0), unidad: $('#sU', m.el).value.trim() || 'pieza', categoria: $('#sC', m.el).value, desde: $('#sDe', m.el).checked, activo: $('#sA', m.el).checked, imagen: refs.imagen,
+        cobro: $('#sCo', m.el).value, grupo: N.slug($('#sG', m.el).value.trim()), requiere: $('#sRq', m.el).checked ? 'base' : '', detalles: $('#sDt', m.el).value.split('\n').map((x) => x.trim()).filter(Boolean) });
       if (!s.nombre) return N.toast('Escribe un nombre.', 'error');
       if (nuevo) A.cat.servicios.push(s);
       m.cerrar(); guardarCatalogo(nuevo ? 'Servicio creado' : 'Servicio actualizado').then(pintar);
@@ -420,6 +437,7 @@
           <div class="pa-top"><span class="asa" aria-hidden="true">⋮⋮</span><span class="mono">${esc(p.tipo || 'Paquete')}</span>${p.destacado ? '<span class="pill est-nueva">★ Destacado</span>' : ''}</div>
           ${p.imagen ? `<div class="encuadre pa-img">${`<img src="${esc(N.srcRef(p.imagen, 600))}" alt="" referrerpolicy="no-referrer" style="${N.estiloEncuadre(p.imagen)}">`}</div>` : ''}
           <h3>${esc(p.nombre)}</h3><div class="pa-precio">${$d(p.precio)} <small>MXN / ${esc(p.periodicidad)}</small></div>
+          <p class="pa-comp">${p.compromisoMeses ? 'Permanencia mínima: ' + p.compromisoMeses + ' meses (' + $d(p.precio * p.compromisoMeses) + ')' : 'Mes a mes'}${p.sesionHoras ? ' · sesión mensual de ' + p.sesionHoras + ' h' : ''}${(p.bloquea || []).length ? ' · incluye: ' + esc(p.bloquea.map((id) => (A.cat.servicios.find((x) => x.id === id) || {}).nombre || id).join(', ')) : ''}</p>
           <ul>${(p.incluye || []).map((i) => `<li>${esc(i.texto || i.cantidad + ' × ' + i.servicio)}</li>`).join('')}</ul>
           <div class="pa-pie">${interruptor(`data-paq-activo="${esc(p.id)}"`, p.activo !== false, p.activo !== false ? 'Activo' : 'Inactivo')}
             <div class="sa-acc"><button class="ico-btn" type="button" data-editar-paq="${esc(p.id)}" title="Editar" aria-label="Editar ${esc(p.nombre)}">✎</button><button class="ico-btn" type="button" data-dup-paq="${esc(p.id)}" title="Duplicar" aria-label="Duplicar">⧉</button><button class="ico-btn peligro" type="button" data-borrar-paq="${esc(p.id)}" title="Eliminar" aria-label="Eliminar ${esc(p.nombre)}">🗑</button></div></div></article>`).join('') || '<div class="vacio-adm">No hay paquetes.</div>'}</div>`;
@@ -439,7 +457,8 @@
   };
   function editarPaquete(p) {
     const nuevo = !p;
-    p = p ? JSON.parse(JSON.stringify(p)) : { id: '', nombre: '', tipo: 'Diseño', etiqueta: '', descripcion: '', precio: 0, periodicidad: 'mensual', incluye: [], beneficios: [], imagen: null, destacado: false, activo: true };
+    p = p ? JSON.parse(JSON.stringify(p)) : { id: '', nombre: '', tipo: 'Diseño', etiqueta: '', descripcion: '', precio: 0, periodicidad: 'mensual', compromisoMeses: 0, sesionHoras: 0, redAdicional: true, incluye: [], noIncluye: [], condiciones: '', beneficios: [], bloquea: [], pilares: [], imagen: null, destacado: false, activo: true };
+    p.noIncluye = p.noIncluye || []; p.bloquea = p.bloquea || []; p.pilares = p.pilares || []; p.beneficios = p.beneficios || [];
     const refs = { imagen: p.imagen };
     const opServ = (sel) => '<option value="">— Texto libre —</option>' + A.cat.categorias.map((c) => `<optgroup label="${esc(c.nombre)}">${A.cat.servicios.filter((s) => s.categoria === c.id).map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</optgroup>`).join('');
     const filaInc = (i) => `<li class="inc-fila" data-id="x"><span class="asa">⋮⋮</span><select data-is aria-label="Servicio">${opServ(i.servicio)}</select><input data-ic type="number" min="0" value="${i.cantidad || 0}" aria-label="Cantidad"><input data-it maxlength="160" value="${esc(i.texto)}" placeholder="Texto que verá el cliente" aria-label="Texto"><button type="button" class="ico-btn peligro" data-q aria-label="Quitar">×</button></li>`;
@@ -452,7 +471,14 @@
       <div class="campo"><label for="pE">Etiqueta <small>(ej. «Más elegido»)</small></label><input id="pE" maxlength="40" value="${esc(p.etiqueta)}"></div>
       <div class="campo"><span class="label-falso">Opciones</span>${interruptor('id="pDest"', p.destacado, '★ Paquete destacado')}${interruptor('id="pAct"', p.activo !== false, 'Activo en la página')}</div>
       <div class="campo ancho"><label for="pD">Descripción</label><textarea id="pD" maxlength="600">${esc(p.descripcion)}</textarea></div>
+      <div class="campo"><label for="pCM">Permanencia mínima (meses) <small>(0 = mes a mes)</small></label><input id="pCM" type="number" min="0" max="36" step="1" value="${p.compromisoMeses || 0}"></div>
+      <div class="campo"><label for="pSH">Horas de la sesión mensual incluida <small>(0 = sin sesión)</small></label><input id="pSH" type="number" min="0" max="12" step="0.5" value="${p.sesionHoras || 0}"></div>
+      <div class="campo ancho"><span class="label-falso">Red social adicional</span>${interruptor('id="pRA"', p.redAdicional !== false, 'Permite sumar redes sociales adicionales (precio en Servicios › Red social adicional)')}</div>
+      <div class="campo ancho"><span class="label-falso">Servicios que este paquete ya incluye <small>(no se cobran otra vez en el cotizador)</small></span><div class="checks">${A.cat.servicios.map((sv) => `<label class="check"><input type="checkbox" data-bloq value="${esc(sv.id)}" ${p.bloquea.includes(sv.id) ? 'checked' : ''}> ${esc(sv.nombre)}</label>`).join('')}</div></div>
+      <div class="campo ancho"><label for="pPi">Pilares <small>(separados por coma; se muestran en la tarjeta)</small></label><input id="pPi" maxlength="200" value="${esc(p.pilares.join(', '))}"></div>
       <div class="campo ancho"><span class="label-falso">Servicios incluidos y cantidades</span><ul class="inc-lista" id="incLista">${p.incluye.map(filaInc).join('')}</ul><button class="btn btn-linea btn-chico" type="button" data-add-inc>+ Agregar servicio incluido</button></div>
+      <div class="campo ancho"><label for="pNo">No incluye <small>(uno por línea)</small></label><textarea id="pNo" maxlength="3000" rows="5">${esc(p.noIncluye.join('\n'))}</textarea></div>
+      <div class="campo ancho"><label for="pCo">Condiciones <small>(usa {horas} para mostrar las horas de la sesión)</small></label><textarea id="pCo" maxlength="2000" rows="4">${esc(p.condiciones || '')}</textarea></div>
       <div class="campo ancho"><span class="label-falso">Beneficios</span><ul class="inc-lista" id="benLista">${p.beneficios.map(filaBen).join('')}</ul><button class="btn btn-linea btn-chico" type="button" data-add-ben>+ Agregar beneficio</button></div>
       <div class="ancho">${campoImagen('imagen', refs.imagen, 'Imagen de presentación <small>(opcional)</small>', '16/9')}</div>
       <div class="acciones ancho" style="display:flex;gap:10px"><button class="btn btn-lima" type="submit">Guardar paquete</button></div></form>`, { clase: 'modal-ancho' });
@@ -472,7 +498,10 @@
       Object.assign(p, { nombre: $('#pN', m.el).value.trim(), precio: Math.max(0, Number($('#pP', m.el).value) || 0), tipo: $('#pT', m.el).value.trim(), periodicidad: $('#pR', m.el).value,
         etiqueta: $('#pE', m.el).value.trim(), destacado: $('#pDest', m.el).checked, activo: $('#pAct', m.el).checked, descripcion: $('#pD', m.el).value.trim(), imagen: refs.imagen,
         incluye: $$('li', inc).map((li) => ({ servicio: $('[data-is]', li).value, cantidad: Number($('[data-ic]', li).value) || 0, texto: $('[data-it]', li).value.trim() })).filter((i) => i.texto || i.servicio),
-        beneficios: $$('[data-b]', ben).map((i) => i.value.trim()).filter(Boolean) });
+        beneficios: $$('[data-b]', ben).map((i) => i.value.trim()).filter(Boolean),
+        compromisoMeses: Math.max(0, Math.min(36, Math.floor(Number($('#pCM', m.el).value) || 0))), sesionHoras: Math.max(0, Number($('#pSH', m.el).value) || 0), redAdicional: $('#pRA', m.el).checked,
+        bloquea: $$('[data-bloq]:checked', m.el).map((i) => i.value), pilares: $('#pPi', m.el).value.split(',').map((x) => x.trim()).filter(Boolean),
+        noIncluye: $('#pNo', m.el).value.split('\n').map((x) => x.trim()).filter(Boolean), condiciones: $('#pCo', m.el).value.trim() });
       if (!p.nombre) return N.toast('Escribe un nombre.', 'error');
       if (nuevo) A.cat.paquetes.push(p); else { const i = A.cat.paquetes.findIndex((x) => x.id === p.id); A.cat.paquetes[i] = p; }
       m.cerrar(); guardarCatalogo(nuevo ? 'Paquete creado' : 'Paquete actualizado').then(pintar);
@@ -804,15 +833,19 @@
         ${bloque('secciones', 'Secciones del menú · orden y visibilidad', `<p class="ayuda">Arrastra para cambiar el orden del menú y de los bloques en Inicio. Cambia el nombre que aparece en el menú o apaga las secciones que no quieras mostrar.</p>
           <ul class="lista-orden" id="ordSecs">${s.secciones.map((x, i) => `<li data-id="${esc(x.id)}" tabindex="0"><span class="asa">⋮⋮</span><input class="in-linea" data-sec-nom="${esc(x.id)}" value="${esc(x.nombre)}" maxlength="40" aria-label="Nombre en el menú"><small>#/${esc(x.id)}</small>${x.id === 'inicio' ? '<small>siempre visible</small>' : interruptor(`data-sec-vis="${esc(x.id)}"`, x.visible !== false)}</li>`).join('')}</ul>`, true)}
         ${bloque('hero', 'Portada (Inicio)', `<div class="form-grid">${inp('anuncio', 'Barra superior (anuncio)', s.anuncio, { ancho: true })}${inp('hero.etiqueta', 'Texto pequeño sobre el título', h.etiqueta)}${inp('hero.titulo', 'Título principal', h.titulo)}${inp('hero.tituloAcento', 'Final del título (en color de acento)', h.tituloAcento)}
-          ${inp('hero.subtitulo', 'Subtítulo / texto de bienvenida', h.subtitulo, { ancho: true, area: true, filas: 3 })}${inp('hero.botonPrincipal', 'Botón principal', h.botonPrincipal)}${inp('hero.botonSecundario', 'Botón secundario', h.botonSecundario)}
+          ${inp('hero.subtitulo', 'Subtítulo / texto de bienvenida', h.subtitulo, { ancho: true, area: true, filas: 3 })}${inp('hero.botonPrincipal', 'Botón principal (lleva al portafolio)', h.botonPrincipal)}${inp('hero.botonSecundario', 'Botón secundario (lleva a paquetes)', h.botonSecundario)}${inp('hero.botonTerciario', 'Enlace al cotizador', h.botonTerciario)}
           <div class="ancho">${campoImagen('hero', h.imagen, 'Fotografía de portada', '2.65/1')}</div>
-          ${(h.datos || []).map((d, i) => inp(`hero.datos.${i}.valor`, `Dato ${i + 1}`, d.valor) + inp(`hero.datos.${i}.texto`, `Descripción del dato ${i + 1}`, d.texto)).join('')}</div>`)}
+</div>`)}
         ${bloque('textos', 'Textos de secciones', `<div class="form-grid">${inp('bienvenida.titulo', 'Inicio · título de servicios', (s.bienvenida || {}).titulo)}${inp('bienvenida.texto', 'Inicio · texto', (s.bienvenida || {}).texto, { area: true, filas: 3 })}
           ${inp('servicios.titulo', 'Servicios · título', (s.servicios || {}).titulo)}${inp('servicios.texto', 'Servicios · texto', (s.servicios || {}).texto, { area: true, filas: 3 })}
           ${inp('paquetes.titulo', 'Paquetes · título', (s.paquetes || {}).titulo)}${inp('paquetes.texto', 'Paquetes · texto', (s.paquetes || {}).texto, { area: true, filas: 3 })}
           ${inp('cotizador.titulo', 'Cotizador · título', (s.cotizador || {}).titulo)}${inp('cotizador.texto', 'Cotizador · texto', (s.cotizador || {}).texto, { area: true, filas: 3 })}
-          ${inp('portafolio.titulo', 'Portafolio · título', (s.portafolio || {}).titulo)}${inp('portafolio.texto', 'Portafolio · texto', (s.portafolio || {}).texto, { area: true, filas: 3 })}</div>
+          ${inp('portafolio.titulo', 'Portafolio · título', (s.portafolio || {}).titulo)}${inp('portafolio.texto', 'Portafolio · texto', (s.portafolio || {}).texto, { area: true, filas: 3 })}
+          ${inp('adicionales.titulo', 'Servicios adicionales · título', (s.adicionales || {}).titulo)}${inp('adicionales.texto', 'Servicios adicionales · texto', (s.adicionales || {}).texto, { area: true, filas: 3 })}</div>
           <p class="ayuda">Los precios, servicios y paquetes se editan en <a class="enlace" href="#servicios">Servicios y precios</a> y <a class="enlace" href="#paquetes">Paquetes</a>.</p>`)}
+        ${bloque('pro', 'NOVA PRO · ¿Por qué trabajar durante seis meses?', `<div class="form-grid">${inp('pro.titulo', 'Título del desplegable', (s.pro || {}).titulo, { ancho: true })}${inp('pro.texto', 'Texto', (s.pro || {}).texto, { ancho: true, area: true, filas: 3 })}
+          ${((s.pro || {}).etapas || []).map((x, i) => inp(`pro.etapas.${i}.titulo`, `Etapa ${i + 1} · título`, x.titulo) + inp(`pro.etapas.${i}.texto`, `Etapa ${i + 1} · texto`, x.texto, { area: true, filas: 2 })).join('')}
+          ${inp('pro.nota', 'Nota final (sin promesas de resultados)', (s.pro || {}).nota, { ancho: true, area: true, filas: 2 })}</div>`)}
         ${bloque('nosotros', 'Nosotros', `<div class="form-grid">${inp('nosotros.titulo', 'Título', n.titulo, { ancho: true })}${inp('nosotros.texto', 'Texto (deja una línea en blanco entre párrafos)', n.texto, { ancho: true, area: true, filas: 7 })}
           <div class="ancho">${campoImagen('nosotros', n.imagen, 'Fotografía de la sección', '4/5')}</div></div>
           <span class="label-falso">Valores</span><ul class="inc-lista" id="valLista">${(n.valores || []).map((v) => `<li class="inc-fila val" data-id="x"><span class="asa">⋮⋮</span><input data-vt value="${esc(v.titulo)}" maxlength="60" aria-label="Título"><input data-vx value="${esc(v.texto)}" maxlength="200" aria-label="Texto"><button type="button" class="ico-btn peligro" data-q aria-label="Quitar">×</button></li>`).join('')}</ul><button class="btn btn-linea btn-chico" type="button" data-add-val>+ Agregar valor</button>`)}
@@ -857,19 +890,30 @@
   window.addEventListener('beforeunload', (e) => { const b = $('#barraPub'); if (b && !b.hidden) { e.preventDefault(); e.returnValue = ''; } });
 
   // ============================================================== 10. configuración
+  const COMERCIAL = [
+    ['red-adicional', 'Red social adicional (por red, al mes)'], ['diseno-publicacion', 'Diseño individual de publicación'], ['adaptacion', 'Adaptación a otro formato'],
+    ['reel-basico', 'Reel básico'], ['reel-intermedio', 'Reel intermedio'], ['reel-profesional', 'Reel profesional'],
+    ['cobertura-foto', 'Cobertura fotográfica (5 h)'], ['cobertura-video', 'Cobertura de video (5 h)'], ['cobertura-combinada', 'Cobertura combinada (5 h)'],
+    ['gestion-15', 'Gestión y programación · hasta 15 publicaciones'], ['gestion-30', 'Gestión y programación · hasta 30 publicaciones'], ['campana', 'Gestión de campaña publicitaria']
+  ];
   VISTAS.configuracion = {
     html() {
-      const cf = A.cat.config, d = cf.descuentos || {};
-      return titulo('Configuración', 'Ajustes del cotizador, acceso y conexiones con Google Drive.') +
+      const cf = A.cat.config, pro = A.cat.paquetes.find((p) => p.id === 'pro');
+      const precios = COMERCIAL.map(([id, et]) => { const sv = A.cat.servicios.find((x) => x.id === id); return sv ? `<div class="campo"><label for="cp_${id}">${esc(et)}</label><input id="cp_${id}" data-cp="${esc(id)}" type="number" min="0" step="1" value="${sv.precio}"></div>` : ''; }).join('');
+      return titulo('Configuración', 'Precios comerciales, ajustes del cotizador, acceso y conexiones con Google Drive.') +
         `<div class="adm-grid2">
+          <div><div class="tarjeta"><div class="tarjeta-cab"><h3>Configuración comercial</h3></div>
+            <p class="ayuda">Estos son los mismos precios de «Servicios y precios» y «Paquetes»: cambiarlos aquí o allá es lo mismo (una sola fuente). Las cotizaciones ya guardadas conservan sus precios.</p>
+            <form class="form-grid" data-com>${precios}
+              ${pro ? `<div class="campo"><label for="cpH">NOVA PRO · horas de la sesión mensual</label><input id="cpH" type="number" min="0" max="12" step="0.5" value="${pro.sesionHoras || 0}"></div>
+              <div class="campo"><label for="cpM">NOVA PRO · permanencia mínima (meses)</label><input id="cpM" type="number" min="0" max="36" step="1" value="${pro.compromisoMeses || 0}"></div>` : ''}
+              <div class="campo ancho"><label for="nPu">Aviso de publicidad pagada (presupuesto de anuncios no incluido)</label><textarea id="nPu" maxlength="1200">${esc(cf.notaPublicidad || '')}</textarea></div>
+              <div class="acciones ancho" style="display:flex"><button class="btn btn-lima" type="submit">Guardar precios y reglas</button></div></form></div>
           <div class="tarjeta"><div class="tarjeta-cab"><h3>Cotizador</h3></div><form class="form-grid" data-cf>
-            <div class="campo"><label for="dM">Descuento contratación mensual %</label><input id="dM" type="number" min="0" max="90" step="0.5" value="${d.mensual || 0}"></div>
-            <div class="campo"><label for="dP">Descuento por proyecto %</label><input id="dP" type="number" min="0" max="90" step="0.5" value="${d.proyecto || 0}"></div>
-            <div class="campo"><label for="dI">Descuento servicios individuales %</label><input id="dI" type="number" min="0" max="90" step="0.5" value="${d.individual || 0}"></div>
             <div class="campo"><label for="vD">Vigencia de la cotización (días)</label><input id="vD" type="number" min="1" max="365" value="${cf.vigenciaDias || 15}"></div>
             <div class="campo ancho"><label for="nC">Nota legal de la cotización (aparece en el PDF)</label><textarea id="nC" maxlength="1200">${esc(cf.notaCotizacion)}</textarea></div>
             <div class="campo ancho"><label for="nP">Nota de los paquetes</label><textarea id="nP" maxlength="1200">${esc(cf.notaPaquetes)}</textarea></div>
-            <div class="acciones ancho" style="display:flex"><button class="btn btn-lima" type="submit">Guardar ajustes</button></div></form></div>
+            <div class="acciones ancho" style="display:flex"><button class="btn btn-lima" type="submit">Guardar ajustes</button></div></form></div></div>
           <div>
             <div class="tarjeta"><div class="tarjeta-cab"><h3>Google Drive</h3></div>
               <p class="ayuda">Todo se guarda en tu Drive, en la carpeta <b>NOVA SOCIAL MEDIA</b>. Las cotizaciones y la configuración son privadas; solo los archivos del portafolio se comparten «con el enlace» para mostrarse en la página.</p>
@@ -885,8 +929,16 @@
     listo() {
       $('[data-cf]').onsubmit = (e) => {
         e.preventDefault();
-        Object.assign(A.cat.config, { descuentos: { mensual: Number($('#dM').value) || 0, proyecto: Number($('#dP').value) || 0, individual: Number($('#dI').value) || 0 }, vigenciaDias: Number($('#vD').value) || 15, notaCotizacion: $('#nC').value.trim(), notaPaquetes: $('#nP').value.trim() });
+        Object.assign(A.cat.config, { vigenciaDias: Number($('#vD').value) || 15, notaCotizacion: $('#nC').value.trim(), notaPaquetes: $('#nP').value.trim() });
         guardarCatalogo('Ajustes del cotizador guardados');
+      };
+      $('[data-com]').onsubmit = (e) => {
+        e.preventDefault();
+        $$('[data-cp]').forEach((i) => { const sv = A.cat.servicios.find((x) => x.id === i.dataset.cp); if (sv) sv.precio = Math.max(0, Number(i.value) || 0); });
+        const pro = A.cat.paquetes.find((p) => p.id === 'pro');
+        if (pro && $('#cpH')) { pro.sesionHoras = Math.max(0, Number($('#cpH').value) || 0); pro.compromisoMeses = Math.max(0, Math.min(36, Math.floor(Number($('#cpM').value) || 0))); }
+        A.cat.config.notaPublicidad = $('#nPu').value.trim();
+        guardarCatalogo('Precios y reglas comerciales guardados');
       };
       $('[data-pw]').onsubmit = async (e) => {
         e.preventDefault();

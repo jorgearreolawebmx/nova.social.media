@@ -62,14 +62,15 @@ window.NOVA = window.NOVA || {};
     const etiqueta = (t, x, yy) => { ctx.fillStyle = C.gris; ctx.font = `500 10px ${MONO}`; ctx.fillText(t.toUpperCase(), x, yy); };
     const valor = (t, x, yy, max) => { ctx.fillStyle = C.tinta; ctx.font = `700 14px ${SANS}`; envolver(ctx, t || '—', max).slice(0, 2).forEach((l, i) => ctx.fillText(l, x, yy + i * 18)); };
     const col = (W - 2 * M) / 3;
-    etiqueta('Cliente', M, y); etiqueta('Negocio', M + col, y); etiqueta('Modalidad', M + 2 * col, y);
+    etiqueta('Cliente', M, y); etiqueta('Negocio', M + col, y); etiqueta('Propuesta', M + 2 * col, y);
     valor(d.cliente.nombre, M, y + 22, col - 16); valor(d.cliente.negocio, M + col, y + 22, col - 16); valor(d.cot.modalidadNombre, M + 2 * col, y + 22, col - 16);
     y += 66;
     etiqueta('Teléfono', M, y); etiqueta('Correo', M + col, y); etiqueta('Estado', M + 2 * col, y);
     valor(d.cliente.telefono, M, y + 22, col - 16); valor(d.cliente.email, M + col, y + 22, col - 16); valor(d.estado || 'Nueva', M + 2 * col, y + 22, col - 16);
     y += 64;
 
-    // Tabla
+    // Tabla(s): en cotizaciones v2 se separan el pago mensual y los servicios por proyecto.
+    const cot = d.cot, v2 = cot.esquema === 2;
     const cx = { serv: M + 14, cant: M + 410, pu: M + 530, sub: W - M - 14 };
     const cabecera = () => {
       ctx.fillStyle = C.tinta; ctx.fillRect(M, y, W - 2 * M, 34);
@@ -78,41 +79,65 @@ window.NOVA = window.NOVA || {};
       ctx.textAlign = 'right'; ctx.fillText('CANT.', cx.cant + 30, y + 21); ctx.fillText('P. UNITARIO', cx.pu + 60, y + 21); ctx.fillText('SUBTOTAL', cx.sub, y + 21); ctx.textAlign = 'left';
       y += 34;
     };
-    cabecera();
-    d.cot.items.forEach((it, i) => {
-      ctx.font = `700 13px ${SANS}`;
-      const lineas = envolver(ctx, it.nombre, 360);
-      const alto = 22 + lineas.length * 17 + 14;
-      if (y + alto > H - 84) { nueva(false); cabecera(); }
-      if (i % 2) { ctx.fillStyle = C.suave; ctx.fillRect(M, y, W - 2 * M, alto); }
-      ctx.fillStyle = C.tinta; ctx.font = `700 13px ${SANS}`;
-      lineas.forEach((l, k) => ctx.fillText(l, cx.serv, y + 22 + k * 17));
-      ctx.fillStyle = C.gris; ctx.font = `500 11px ${SANS}`;
-      ctx.fillText((it.categoria || '') + (it.unidad ? ' · por ' + it.unidad : ''), cx.serv, y + 22 + lineas.length * 17);
-      ctx.fillStyle = C.tinta; ctx.font = `600 13px ${SANS}`; ctx.textAlign = 'right';
-      ctx.fillText(String(it.cantidad), cx.cant + 30, y + 22);
-      ctx.fillText((it.desde ? 'Desde ' : '') + N.dinero(it.precio), cx.pu + 60, y + 22);
-      ctx.font = `800 13px ${SANS}`; ctx.fillText(N.dinero(it.subtotal), cx.sub, y + 22);
-      ctx.textAlign = 'left';
-      y += alto;
-      ctx.fillStyle = C.linea; ctx.fillRect(M, y, W - 2 * M, 1);
-    });
-
-    // Totales
-    espacio(140);
-    y += 24;
+    const titulo = (t) => { espacio(90); ctx.fillStyle = C.tinta; ctx.font = `800 16px ${SANS}`; ctx.fillText(t, M, y + 4); y += 18; };
+    const tabla = (items) => {
+      cabecera();
+      items.forEach((it, i) => {
+        ctx.font = `700 13px ${SANS}`;
+        const lineas = envolver(ctx, it.nombre, 360);
+        const alto = 22 + lineas.length * 17 + 14;
+        if (y + alto > H - 84) { nueva(false); cabecera(); }
+        if (i % 2) { ctx.fillStyle = C.suave; ctx.fillRect(M, y, W - 2 * M, alto); }
+        ctx.fillStyle = C.tinta; ctx.font = `700 13px ${SANS}`;
+        lineas.forEach((l, k) => ctx.fillText(l, cx.serv, y + 22 + k * 17));
+        ctx.fillStyle = C.gris; ctx.font = `500 11px ${SANS}`;
+        ctx.fillText((it.tipo === 'paquete' ? 'Paquete mensual' : (it.categoria || '')) + (it.unidad ? ' · por ' + it.unidad : ''), cx.serv, y + 22 + lineas.length * 17);
+        ctx.fillStyle = C.tinta; ctx.font = `600 13px ${SANS}`; ctx.textAlign = 'right';
+        ctx.fillText(String(it.cantidad), cx.cant + 30, y + 22);
+        ctx.fillText((it.desde ? 'Desde ' : '') + N.dinero(it.precio), cx.pu + 60, y + 22);
+        ctx.font = `800 13px ${SANS}`; ctx.fillText(N.dinero(it.subtotal), cx.sub, y + 22);
+        ctx.textAlign = 'left';
+        y += alto;
+        ctx.fillStyle = C.linea; ctx.fillRect(M, y, W - 2 * M, 1);
+      });
+    };
     const fila = (t, v, fuerte) => {
       ctx.textAlign = 'right';
       ctx.fillStyle = fuerte ? C.tinta : C.gris; ctx.font = fuerte ? `800 15px ${SANS}` : `600 13px ${SANS}`;
-      ctx.fillText(t, cx.pu + 60, y);
+      if (fuerte) { ctx.textAlign = 'left'; ctx.fillText(t, fuerte, y); ctx.textAlign = 'right'; } else ctx.fillText(t, cx.pu + 60, y);
       ctx.fillStyle = C.tinta; ctx.font = fuerte ? `800 22px ${SANS}` : `700 13px ${SANS}`;
       ctx.fillText(v, cx.sub, y);
       ctx.textAlign = 'left'; y += fuerte ? 34 : 24;
     };
-    fila('Subtotal', N.dinero(d.cot.subtotal));
-    if (d.cot.descuento) fila('Descuento (' + d.cot.descuentoPct + '%)', '−' + N.dinero(d.cot.descuento));
-    y += 8; ctx.fillStyle = C.lima; ctx.fillRect(cx.pu - 120, y - 22, cx.sub - cx.pu + 134, 40); y += 4;
-    fila('Total estimado', N.dinero(d.cot.total) + ' MXN', true);
+    const caja = (texto, fondo) => {
+      ctx.font = `600 12px ${SANS}`;
+      const ls = envolver(ctx, texto, W - 2 * M - 28);
+      espacio(ls.length * 16 + 30);
+      ctx.fillStyle = fondo; ctx.fillRect(M, y, W - 2 * M, ls.length * 16 + 20);
+      ctx.fillStyle = C.tinta; ls.forEach((l, i) => ctx.fillText(l, M + 14, y + 22 + i * 16));
+      y += ls.length * 16 + 32;
+    };
+    if (v2) {
+      const mens = cot.items.filter((i) => i.cobro === 'mensual'), proy = cot.items.filter((i) => i.cobro !== 'mensual');
+      if (mens.length) { titulo('Contratación mensual'); tabla(mens); y += 22; fila('Total mensual', N.dinero(cot.mensual)); y += 10; }
+      if (proy.length) { titulo('Servicios por proyecto (pago único)'); tabla(proy); y += 22; fila('Total del proyecto', N.dinero(cot.proyecto)); y += 10; }
+      espacio(120);
+      if (cot.descuento) fila('Descuento (' + cot.descuentoPct + '%)', '−' + N.dinero(cot.descuento));
+      y += 8; ctx.fillStyle = C.lima; ctx.fillRect(cx.pu - 160, y - 24, cx.sub - cx.pu + 174, 44); y += 4;
+      fila(proy.length && !mens.length ? 'Total del proyecto' : 'Total del primer mes', N.dinero(cot.total) + ' MXN', cx.pu - 146);
+      if (mens.length && proy.length) { ctx.fillStyle = C.gris; ctx.font = `500 11px ${SANS}`; ctx.textAlign = 'right'; ctx.fillText('Primer mes = pago mensual + servicios por proyecto. Después: ' + N.dinero(cot.mensual) + ' al mes.', cx.sub, y + 4); ctx.textAlign = 'left'; y += 22; }
+      if ((cot.omitidos || []).length) caja('Sin costo adicional: ' + cot.omitidos.map((o) => o.nombre + ' (' + o.motivo + ')').join('; ') + '.', C.suave);
+      if (cot.compromisoMeses) caja((cot.paquete ? cot.paquete.nombre : 'El paquete') + ' requiere una contratación inicial mínima de ' + cot.compromisoMeses + ' meses: ' + N.dinero(cot.mensual) + ' × ' + cot.compromisoMeses + ' = ' + N.dinero(cot.compromisoTotal) + ' MXN en el periodo inicial.', C.lima);
+      if (cot.tieneCampana) caja('Presupuesto de anuncios NO incluido en esta cotización' + (cot.inversionPublicitaria ? ' (el cliente planea invertir ' + N.dinero(cot.inversionPublicitaria) + ' al mes)' : '') + '. ' + (d.notaPublicidad || 'Se paga directamente a la plataforma.'), C.suave);
+    } else {
+      tabla(cot.items);
+      espacio(140);
+      y += 24;
+      fila('Subtotal', N.dinero(cot.subtotal));
+      if (cot.descuento) fila('Descuento (' + cot.descuentoPct + '%)', '−' + N.dinero(cot.descuento));
+      y += 8; ctx.fillStyle = C.lima; ctx.fillRect(cx.pu - 120, y - 22, cx.sub - cx.pu + 134, 40); y += 4;
+      fila('Total estimado', N.dinero(cot.total) + ' MXN', cx.pu - 106);
+    }
 
     if (d.cliente.observaciones) {
       ctx.font = `500 12px ${SANS}`;

@@ -366,3 +366,15 @@ body.ordenando,body.ordenando *{cursor:grabbing!important;user-select:none}
   .ico-btn,.medio-acc .ico-btn{width:44px;height:44px}
   .sw{min-height:44px}
 }
+
+/* v2: reglas comerciales */
+.sub-tabla{font-size:14px;letter-spacing:-.01em;margin:18px 0 8px}
+.aviso-adm{margin:14px 0 0;padding:10px 12px;border-radius:6px;background:var(--lima,#d8ff42);color:#0a0a0a;font-size:14px}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:6px 14px;margin-top:6px}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;min-height:36px;cursor:pointer}
+.check input{width:18px;height:18px;flex:none;accent-color:#0a0a0a}
+.pa-comp{font-size:12.5px;color:#6d6f68;margin:6px 0 0;line-height:1.45}
+.sa-txt em{font-style:normal;font:500 10px/1 'DM Mono',monospace;letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:20px;margin-right:4px;vertical-align:1px}
+.sa-txt em.cobro-m{background:#d8ff42;color:#0a0a0a}
+.sa-txt em.cobro-u{background:#ecece5;color:#3d3e3a}
+@media (pointer:coarse){.check{min-height:44px}}
