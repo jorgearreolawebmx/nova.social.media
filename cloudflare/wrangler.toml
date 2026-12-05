@@ -1,0 +1,5 @@
+# Servicio de videos de NOVA (Cloudflare Pages + Functions). Sin secretos.
+# Publicar: npx wrangler pages deploy (desde esta carpeta)
+name = "nova-videos"
+pages_build_output_dir = "./publico"
+compatibility_date = "2026-11-01"

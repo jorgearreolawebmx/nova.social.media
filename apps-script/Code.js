@@ -94,6 +94,7 @@ function doGet(e) {
   try {
     var accion = e && e.parameter && e.parameter.accion;
     if (accion === 'publico') return salida_(Object.assign({ ok: true }, publico_()));
+    if (accion === 'esVideo') return salida_({ ok: true, video: esVideoNova_(e.parameter.id) });
     return salida_({ ok: true, servicio: 'NOVA Social Media', version: NOVA.VERSION, configurado: !!prop_('RAIZ') });
   } catch (err) {
     return salida_(errorSalida_(err));
@@ -111,6 +112,17 @@ function doPost(e) {
   } catch (err) {
     return salida_(errorSalida_(err));
   }
+}
+
+/** ¿El archivo es un video de la biblioteca de NOVA? Lo usa el servicio de videos (Cloudflare) para no reenviar nada ajeno. */
+function esVideoNova_(id) {
+  id = String(id || '');
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(id) || !prop_('RAIZ')) return false;
+  var cache = CacheService.getScriptCache(), clave = 'esVideo_' + id, c = cache.get(clave);
+  if (c) return c === '1';
+  var si = leerDoc_('portafolio').medios.some(function (m) { return m.tipo === 'video' && m.fileId === id; });
+  cache.put(clave, si ? '1' : '0', si ? 3600 : 120);
+  return si;
 }
 
 function errorSalida_(err) {
