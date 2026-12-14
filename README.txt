@@ -1,7 +1,7 @@
 NOVA SOCIAL MEDIA — PÁGINA WEB Y PANEL ADMINISTRATIVO
 
-Página pública:  https://jorgearreolawebmx.github.io/nova.social.media/
-Panel privado:   https://jorgearreolawebmx.github.io/nova.social.media/admin.html
+Página pública:  https://nova.jorge-arreola-fotografia.com/
+Panel privado:   https://nova.jorge-arreola-fotografia.com/admin.html
 
 ESTRUCTURA
 - index.html ............ página pública (Inicio, Portafolio, Servicios, Paquetes, Personaliza tu paquete, Nosotros, Contacto)

@@ -22,7 +22,7 @@ var NOVA = {
   VERSION: '2.0.0',
   CARPETA_RAIZ: 'NOVA SOCIAL MEDIA',
   SESION_HORAS: 12,
-  ORIGENES: [/^https:\/\/jorgearreolawebmx\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/],
+  ORIGENES: [/^https:\/\/jorgearreolawebmx\.github\.io$/, /^https:\/\/nova\.jorge-arreola-fotografia\.com$/,/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/],
   MAX_IMAGEN: 60 * 1024 * 1024,
   MAX_VIDEO: 4 * 1024 * 1024 * 1024
 };
